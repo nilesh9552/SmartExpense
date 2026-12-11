@@ -2,15 +2,15 @@
 
 ## One-time GitHub Actions setup
 
-Every push to `main` runs tests and lint, builds a debug APK artifact, then creates a signed release APK and GitHub Release. Keep `app/release.keystore`, `app/google-services.json`, and all passwords out of Git.
+Every push to `main` runs tests and lint, builds a debug APK artifact, then creates a signed release APK and GitHub Release. The active CI signing key is `app/smartexpense-ci-v3.keystore`; the old `app/release.keystore` is preserved but no longer used. Keep both keystore files, `app/google-services.json`, and all passwords out of Git.
 
-- `SMARTEXPENSE_KEYSTORE_BASE64`: base64 encoding of the existing `app/release.keystore`
+- `SMARTEXPENSE_KEYSTORE_BASE64`: base64 encoding of the active `app/smartexpense-ci-v3.keystore`
 - `SMARTEXPENSE_GOOGLE_SERVICES_JSON_BASE64`: base64 encoding of `app/google-services.json`
 - `SMARTEXPENSE_KEYSTORE_PASS`
 - `SMARTEXPENSE_KEY_ALIAS` (currently `smartexpense`)
 - `SMARTEXPENSE_KEY_PASS`
 
-On Linux, create each encoded value locally with `base64 -w 0 app/release.keystore` and `base64 -w 0 app/google-services.json`, then paste them directly into the matching repository Actions secrets. Do not put the output in a tracked file or commit it.
+On Linux, create each encoded value locally with `base64 -w 0 app/smartexpense-ci-v3.keystore` and `base64 -w 0 app/google-services.json`, then paste them directly into the matching repository Actions secrets. The active PKCS12 key uses the same password for the keystore and private key. Keep a secure backup of this active keystore; new releases must continue using it.
 
 Before configuring Actions, compare the SHA-256 certificate fingerprint from the existing keystore with the certificate used by the currently distributed APK. The keystore alias can be inspected with:
 
