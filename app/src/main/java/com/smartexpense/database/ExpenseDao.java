@@ -1,329 +1,85 @@
 package com.smartexpense.database;
 
-import android.content.ContentValues;
-import android.content.Context;
-import android.database.Cursor;
-import android.database.sqlite.SQLiteDatabase;
-import com.smartexpense.models.CategoryBudget;
-import com.smartexpense.models.CategorySummary;
+import androidx.room.Dao;
+import androidx.room.Insert;
+import androidx.room.OnConflictStrategy;
+import androidx.room.Query;
+import androidx.room.Update;
 import com.smartexpense.models.Expense;
-import com.smartexpense.utils.DateUtils;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import com.smartexpense.models.AnalyticsBucket;
 import java.util.List;
-import java.util.Map;
 
-public class ExpenseDao {
+@Dao
+public interface ExpenseDao {
 
-    private final DatabaseHelper dbHelper;
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    long insertExpense(Expense expense);
 
-    public ExpenseDao(Context context) {
-        this.dbHelper = DatabaseHelper.getInstance(context);
-    }
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    List<Long> insertExpenses(List<Expense> expenses);
 
-    public long insertExpense(Expense expense) {
-        SQLiteDatabase db = dbHelper.getWritableDatabase();
-        ContentValues values = new ContentValues();
-        values.put(DatabaseHelper.COL_NAME, expense.getName());
-        values.put(DatabaseHelper.COL_AMOUNT, expense.getAmount());
-        values.put(DatabaseHelper.COL_CATEGORY, expense.getCategory());
-        values.put(DatabaseHelper.COL_PAYMENT_METHOD, expense.getPaymentMethod());
-        values.put(DatabaseHelper.COL_DATE, expense.getDate());
-        values.put(DatabaseHelper.COL_NOTES, expense.getNotes());
-        values.put(DatabaseHelper.COL_CREATED_AT, expense.getCreatedAt() > 0 ? expense.getCreatedAt() : System.currentTimeMillis());
+    @Update
+    int updateExpense(Expense expense);
 
-        return db.insert(DatabaseHelper.TABLE_EXPENSES, null, values);
-    }
+    @Query("DELETE FROM expenses WHERE id = :id AND COALESCE(user_id, '') = :userId")
+    int deleteExpense(long id, String userId);
 
-    public int updateExpense(Expense expense) {
-        SQLiteDatabase db = dbHelper.getWritableDatabase();
-        ContentValues values = new ContentValues();
-        values.put(DatabaseHelper.COL_NAME, expense.getName());
-        values.put(DatabaseHelper.COL_AMOUNT, expense.getAmount());
-        values.put(DatabaseHelper.COL_CATEGORY, expense.getCategory());
-        values.put(DatabaseHelper.COL_PAYMENT_METHOD, expense.getPaymentMethod());
-        values.put(DatabaseHelper.COL_DATE, expense.getDate());
-        values.put(DatabaseHelper.COL_NOTES, expense.getNotes());
+    @Query("DELETE FROM expenses WHERE sync_id = :syncId AND COALESCE(user_id, '') = :userId")
+    int deleteExpenseBySyncId(String syncId, String userId);
 
-        return db.update(
-                DatabaseHelper.TABLE_EXPENSES,
-                values,
-                DatabaseHelper.COL_ID + " = ?",
-                new String[]{String.valueOf(expense.getId())}
-        );
-    }
+    @Query("SELECT * FROM expenses WHERE id = :id AND COALESCE(user_id, '') = :userId LIMIT 1")
+    Expense getExpenseById(long id, String userId);
 
-    public int deleteExpense(long id) {
-        SQLiteDatabase db = dbHelper.getWritableDatabase();
-        return db.delete(
-                DatabaseHelper.TABLE_EXPENSES,
-                DatabaseHelper.COL_ID + " = ?",
-                new String[]{String.valueOf(id)}
-        );
-    }
+    @Query("SELECT * FROM expenses WHERE sync_id = :syncId LIMIT 1")
+    Expense getExpenseBySyncId(String syncId);
 
-    public Expense getExpenseById(long id) {
-        SQLiteDatabase db = dbHelper.getReadableDatabase();
-        Cursor cursor = db.query(
-                DatabaseHelper.TABLE_EXPENSES,
-                null,
-                DatabaseHelper.COL_ID + " = ?",
-                new String[]{String.valueOf(id)},
-                null, null, null
-        );
+    @Query("SELECT * FROM expenses WHERE sync_id = :syncId AND COALESCE(user_id, '') = :userId LIMIT 1")
+    Expense getExpenseBySyncIdForUser(String syncId, String userId);
 
-        Expense expense = null;
-        if (cursor != null) {
-            if (cursor.moveToFirst()) {
-                expense = cursorToExpense(cursor);
-            }
-            cursor.close();
-        }
-        return expense;
-    }
+    @Query("SELECT * FROM expenses WHERE COALESCE(user_id, '') = :userId ORDER BY expense_date DESC, id DESC")
+    List<Expense> getAllExpenses(String userId);
 
-    public List<Expense> getAllExpenses() {
-        List<Expense> list = new ArrayList<>();
-        SQLiteDatabase db = dbHelper.getReadableDatabase();
-        Cursor cursor = db.query(
-                DatabaseHelper.TABLE_EXPENSES,
-                null,
-                null,
-                null,
-                null,
-                null,
-                DatabaseHelper.COL_DATE + " DESC, " + DatabaseHelper.COL_ID + " DESC"
-        );
+    @Query("SELECT * FROM expenses WHERE COALESCE(user_id, '') = :userId ORDER BY expense_date DESC, id DESC LIMIT :limit")
+    List<Expense> getRecentExpenses(String userId, int limit);
 
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                list.add(cursorToExpense(cursor));
-            }
-            cursor.close();
-        }
-        return list;
-    }
+    @Query("SELECT * FROM expenses WHERE COALESCE(user_id, '') = :userId AND expense_date >= :startDate AND expense_date <= :endDate ORDER BY expense_date DESC, id DESC")
+    List<Expense> getExpensesBetween(String userId, long startDate, long endDate);
 
-    public List<Expense> getRecentExpenses(int limit) {
-        List<Expense> list = new ArrayList<>();
-        SQLiteDatabase db = dbHelper.getReadableDatabase();
-        Cursor cursor = db.query(
-                DatabaseHelper.TABLE_EXPENSES,
-                null,
-                null,
-                null,
-                null,
-                null,
-                DatabaseHelper.COL_DATE + " DESC, " + DatabaseHelper.COL_ID + " DESC",
-                String.valueOf(limit)
-        );
+    @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE COALESCE(user_id, '') = :userId AND expense_date >= :startDate AND expense_date <= :endDate")
+    double getTotalSpentBetween(String userId, long startDate, long endDate);
 
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                list.add(cursorToExpense(cursor));
-            }
-            cursor.close();
-        }
-        return list;
-    }
+    @Query("SELECT COUNT(*) FROM expenses WHERE COALESCE(user_id, '') = :userId AND expense_date >= :startDate AND expense_date <= :endDate")
+    int getExpenseCountBetween(String userId, long startDate, long endDate);
 
-    public List<Expense> getFilteredExpenses(String query, String category, long startDate, long endDate) {
-        List<Expense> list = new ArrayList<>();
-        SQLiteDatabase db = dbHelper.getReadableDatabase();
+    @Query("SELECT category AS label, COALESCE(SUM(amount), 0.0) AS total, COUNT(*) AS count FROM expenses WHERE COALESCE(user_id, '') = :userId AND expense_date >= :startDate AND expense_date <= :endDate GROUP BY category ORDER BY total DESC")
+    List<AnalyticsBucket> getCategoryTotalsBetween(String userId, long startDate, long endDate);
 
-        StringBuilder selection = new StringBuilder();
-        List<String> selectionArgs = new ArrayList<>();
+    @Query("SELECT payment_method AS label, COALESCE(SUM(amount), 0.0) AS total, COUNT(*) AS count FROM expenses WHERE COALESCE(user_id, '') = :userId AND expense_date >= :startDate AND expense_date <= :endDate GROUP BY payment_method ORDER BY total DESC")
+    List<AnalyticsBucket> getPaymentTotalsBetween(String userId, long startDate, long endDate);
 
-        if (query != null && !query.trim().isEmpty()) {
-            selection.append("(").append(DatabaseHelper.COL_NAME).append(" LIKE ? OR ")
-                    .append(DatabaseHelper.COL_NOTES).append(" LIKE ?)");
-            selectionArgs.add("%" + query.trim() + "%");
-            selectionArgs.add("%" + query.trim() + "%");
-        }
+    @Query("SELECT strftime('%Y-%m-%d', expense_date / 1000, 'unixepoch', 'localtime') AS label, COALESCE(SUM(amount), 0.0) AS total, COUNT(*) AS count FROM expenses WHERE COALESCE(user_id, '') = :userId AND expense_date >= :startDate AND expense_date <= :endDate GROUP BY label ORDER BY label")
+    List<AnalyticsBucket> getDailyTotalsBetween(String userId, long startDate, long endDate);
 
-        if (category != null && !category.equalsIgnoreCase("All")) {
-            if (selection.length() > 0) selection.append(" AND ");
-            selection.append(DatabaseHelper.COL_CATEGORY).append(" = ?");
-            selectionArgs.add(category);
-        }
+    @Query("SELECT strftime('%Y-%m', expense_date / 1000, 'unixepoch', 'localtime') AS label, COALESCE(SUM(amount), 0.0) AS total, COUNT(*) AS count FROM expenses WHERE COALESCE(user_id, '') = :userId AND expense_date >= :startDate AND expense_date <= :endDate GROUP BY label ORDER BY label")
+    List<AnalyticsBucket> getMonthlyTotalsBetween(String userId, long startDate, long endDate);
 
-        if (startDate > 0 && endDate >= startDate) {
-            if (selection.length() > 0) selection.append(" AND ");
-            selection.append(DatabaseHelper.COL_DATE).append(" >= ? AND ")
-                    .append(DatabaseHelper.COL_DATE).append(" <= ?");
-            selectionArgs.add(String.valueOf(startDate));
-            selectionArgs.add(String.valueOf(endDate));
-        }
+    @Query("SELECT * FROM expenses WHERE COALESCE(user_id, '') = :userId " +
+            "AND (expense_name LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%') " +
+            "AND (:category = 'All' OR category = :category) " +
+            "AND (:startDate = 0 OR expense_date >= :startDate) " +
+            "AND (:endDate = 0 OR expense_date <= :endDate) " +
+            "ORDER BY expense_date DESC, id DESC")
+    List<Expense> searchAndFilterExpenses(String userId, String query, String category, long startDate, long endDate);
 
-        Cursor cursor = db.query(
-                DatabaseHelper.TABLE_EXPENSES,
-                null,
-                selection.length() > 0 ? selection.toString() : null,
-                selectionArgs.size() > 0 ? selectionArgs.toArray(new String[0]) : null,
-                null,
-                null,
-                DatabaseHelper.COL_DATE + " DESC, " + DatabaseHelper.COL_ID + " DESC"
-        );
+    @Query("SELECT * FROM expenses WHERE COALESCE(user_id, '') = :userId AND sync_status > 0")
+    List<Expense> getPendingSyncExpenses(String userId);
 
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                list.add(cursorToExpense(cursor));
-            }
-            cursor.close();
-        }
-        return list;
-    }
+    @Query("UPDATE expenses SET sync_status = 0 WHERE id = :id")
+    void markExpenseSynced(long id);
 
-    public double getTotalSpentBetween(long startDate, long endDate) {
-        SQLiteDatabase db = dbHelper.getReadableDatabase();
-        String query = "SELECT SUM(" + DatabaseHelper.COL_AMOUNT + ") FROM " + DatabaseHelper.TABLE_EXPENSES +
-                " WHERE " + DatabaseHelper.COL_DATE + " >= ? AND " + DatabaseHelper.COL_DATE + " <= ?";
+    @Query("DELETE FROM expenses WHERE COALESCE(user_id, '') = :userId")
+    void deleteExpensesForUser(String userId);
 
-        Cursor cursor = db.rawQuery(query, new String[]{String.valueOf(startDate), String.valueOf(endDate)});
-        double total = 0.0;
-        if (cursor != null) {
-            if (cursor.moveToFirst()) {
-                total = cursor.getDouble(0);
-            }
-            cursor.close();
-        }
-        return total;
-    }
-
-    public double getTodayTotal() {
-        long now = System.currentTimeMillis();
-        long startOfDay = DateUtils.getStartOfDay(now);
-        long endOfDay = DateUtils.getEndOfDay(now);
-        return getTotalSpentBetween(startOfDay, endOfDay);
-    }
-
-    public List<CategorySummary> getCategorySummaries(long startDate, long endDate) {
-        List<CategorySummary> list = new ArrayList<>();
-        double grandTotal = getTotalSpentBetween(startDate, endDate);
-
-        SQLiteDatabase db = dbHelper.getReadableDatabase();
-        String query = "SELECT " + DatabaseHelper.COL_CATEGORY + ", SUM(" + DatabaseHelper.COL_AMOUNT + "), COUNT(" + DatabaseHelper.COL_ID + ") " +
-                "FROM " + DatabaseHelper.TABLE_EXPENSES + " " +
-                "WHERE " + DatabaseHelper.COL_DATE + " >= ? AND " + DatabaseHelper.COL_DATE + " <= ? " +
-                "GROUP BY " + DatabaseHelper.COL_CATEGORY + " " +
-                "ORDER BY SUM(" + DatabaseHelper.COL_AMOUNT + ") DESC";
-
-        Cursor cursor = db.rawQuery(query, new String[]{String.valueOf(startDate), String.valueOf(endDate)});
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                String cat = cursor.getString(0);
-                double total = cursor.getDouble(1);
-                int count = cursor.getInt(2);
-                float pct = grandTotal > 0 ? (float) ((total / grandTotal) * 100.0) : 0f;
-                list.add(new CategorySummary(cat, total, count, pct));
-            }
-            cursor.close();
-        }
-        return list;
-    }
-
-    public Map<String, Double> getDailySpending(long startDate, long endDate) {
-        Map<String, Double> map = new LinkedHashMap<>();
-        SQLiteDatabase db = dbHelper.getReadableDatabase();
-
-        String query = "SELECT " + DatabaseHelper.COL_DATE + ", " + DatabaseHelper.COL_AMOUNT + " " +
-                "FROM " + DatabaseHelper.TABLE_EXPENSES + " " +
-                "WHERE " + DatabaseHelper.COL_DATE + " >= ? AND " + DatabaseHelper.COL_DATE + " <= ? " +
-                "ORDER BY " + DatabaseHelper.COL_DATE + " ASC";
-
-        Cursor cursor = db.rawQuery(query, new String[]{String.valueOf(startDate), String.valueOf(endDate)});
-        if (cursor != null) {
-            while (cursor.moveToNext()) {
-                long date = cursor.getLong(0);
-                double amount = cursor.getDouble(1);
-                String dayLabel = DateUtils.formatDayShort(date);
-                Double current = map.get(dayLabel);
-                map.put(dayLabel, (current != null ? current : 0.0) + amount);
-            }
-            cursor.close();
-        }
-        return map;
-    }
-
-    // Category budget methods
-    public void setCategoryBudget(String category, double amount) {
-        SQLiteDatabase db = dbHelper.getWritableDatabase();
-        ContentValues values = new ContentValues();
-        values.put(DatabaseHelper.COL_BUDGET_CATEGORY, category);
-        values.put(DatabaseHelper.COL_BUDGET_AMOUNT, amount);
-
-        db.insertWithOnConflict(
-                DatabaseHelper.TABLE_CATEGORY_BUDGETS,
-                null,
-                values,
-                SQLiteDatabase.CONFLICT_REPLACE
-        );
-    }
-
-    public double getCategoryBudget(String category) {
-        SQLiteDatabase db = dbHelper.getReadableDatabase();
-        Cursor cursor = db.query(
-                DatabaseHelper.TABLE_CATEGORY_BUDGETS,
-                new String[]{DatabaseHelper.COL_BUDGET_AMOUNT},
-                DatabaseHelper.COL_BUDGET_CATEGORY + " = ?",
-                new String[]{category},
-                null, null, null
-        );
-
-        double budget = 0.0;
-        if (cursor != null) {
-            if (cursor.moveToFirst()) {
-                budget = cursor.getDouble(0);
-            }
-            cursor.close();
-        }
-        return budget;
-    }
-
-    public List<CategoryBudget> getAllCategoryBudgets(long monthStart, long monthEnd) {
-        String[] defaultCategories = new String[]{
-                "Food", "Transport", "Shopping", "Bills", "Health", "Education", "Entertainment", "Other"
-        };
-
-        List<CategoryBudget> list = new ArrayList<>();
-        SQLiteDatabase db = dbHelper.getReadableDatabase();
-
-        for (String cat : defaultCategories) {
-            double budgetLimit = getCategoryBudget(cat);
-            if (budgetLimit <= 0) {
-                // Default reasonable fallback
-                budgetLimit = 300.0;
-            }
-
-            // Calculate spent amount in current month for this category
-            String query = "SELECT SUM(" + DatabaseHelper.COL_AMOUNT + ") FROM " + DatabaseHelper.TABLE_EXPENSES +
-                    " WHERE " + DatabaseHelper.COL_CATEGORY + " = ? AND " +
-                    DatabaseHelper.COL_DATE + " >= ? AND " + DatabaseHelper.COL_DATE + " <= ?";
-            Cursor cursor = db.rawQuery(query, new String[]{cat, String.valueOf(monthStart), String.valueOf(monthEnd)});
-            double spent = 0.0;
-            if (cursor != null) {
-                if (cursor.moveToFirst()) {
-                    spent = cursor.getDouble(0);
-                }
-                cursor.close();
-            }
-
-            list.add(new CategoryBudget(cat, budgetLimit, spent));
-        }
-
-        return list;
-    }
-
-    private Expense cursorToExpense(Cursor cursor) {
-        Expense expense = new Expense();
-        expense.setId(cursor.getLong(cursor.getColumnIndexOrThrow(DatabaseHelper.COL_ID)));
-        expense.setName(cursor.getString(cursor.getColumnIndexOrThrow(DatabaseHelper.COL_NAME)));
-        expense.setAmount(cursor.getDouble(cursor.getColumnIndexOrThrow(DatabaseHelper.COL_AMOUNT)));
-        expense.setCategory(cursor.getString(cursor.getColumnIndexOrThrow(DatabaseHelper.COL_CATEGORY)));
-        expense.setPaymentMethod(cursor.getString(cursor.getColumnIndexOrThrow(DatabaseHelper.COL_PAYMENT_METHOD)));
-        expense.setDate(cursor.getLong(cursor.getColumnIndexOrThrow(DatabaseHelper.COL_DATE)));
-        expense.setNotes(cursor.getString(cursor.getColumnIndexOrThrow(DatabaseHelper.COL_NOTES)));
-        expense.setCreatedAt(cursor.getLong(cursor.getColumnIndexOrThrow(DatabaseHelper.COL_CREATED_AT)));
-        return expense;
-    }
+    @Query("DELETE FROM expenses")
+    void deleteAllExpenses();
 }

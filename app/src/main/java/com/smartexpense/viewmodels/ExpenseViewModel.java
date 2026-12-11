@@ -4,9 +4,13 @@ import android.app.Application;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
+import com.smartexpense.models.Category;
 import com.smartexpense.models.CategoryBudget;
 import com.smartexpense.models.CategorySummary;
 import com.smartexpense.models.Expense;
+import com.smartexpense.models.Income;
+import com.smartexpense.models.PaymentMethod;
+import com.smartexpense.models.RecurringTransaction;
 import com.smartexpense.repositories.ExpenseRepository;
 import java.util.List;
 
@@ -19,12 +23,17 @@ public class ExpenseViewModel extends AndroidViewModel {
         this.repository = ExpenseRepository.getInstance(application);
     }
 
+    // LiveData
     public LiveData<List<Expense>> getAllExpenses() {
         return repository.getAllExpensesLiveData();
     }
 
     public LiveData<List<Expense>> getRecentExpenses() {
         return repository.getRecentExpensesLiveData();
+    }
+
+    public LiveData<List<Income>> getAllIncomes() {
+        return repository.getAllIncomesLiveData();
     }
 
     public LiveData<Double> getTodaySpending() {
@@ -35,6 +44,14 @@ public class ExpenseViewModel extends AndroidViewModel {
         return repository.getMonthlySpendingLiveData();
     }
 
+    public LiveData<Double> getMonthlyIncome() {
+        return repository.getMonthlyIncomeLiveData();
+    }
+
+    public LiveData<Double> getNetBalance() {
+        return repository.getNetBalanceLiveData();
+    }
+
     public LiveData<List<CategorySummary>> getMonthlyCategories() {
         return repository.getMonthlyCategoriesLiveData();
     }
@@ -43,6 +60,11 @@ public class ExpenseViewModel extends AndroidViewModel {
         return repository.getFilteredExpensesLiveData();
     }
 
+    public LiveData<List<CategoryBudget>> getCategoryBudgetsLiveData() {
+        return repository.getCategoryBudgetsLiveData();
+    }
+
+    // Expense CRUD
     public void insertExpense(Expense expense, ExpenseRepository.RepositoryCallback<Long> callback) {
         repository.insertExpense(expense, callback);
     }
@@ -59,6 +81,24 @@ public class ExpenseViewModel extends AndroidViewModel {
         repository.getExpenseById(id, callback);
     }
 
+    // Income CRUD
+    public void insertIncome(Income income, ExpenseRepository.RepositoryCallback<Long> callback) {
+        repository.insertIncome(income, callback);
+    }
+
+    public void updateIncome(Income income, ExpenseRepository.RepositoryCallback<Integer> callback) {
+        repository.updateIncome(income, callback);
+    }
+
+    public void deleteIncome(long id, ExpenseRepository.RepositoryCallback<Integer> callback) {
+        repository.deleteIncome(id, callback);
+    }
+
+    public void getIncomeById(long id, ExpenseRepository.RepositoryCallback<Income> callback) {
+        repository.getIncomeById(id, callback);
+    }
+
+    // Data control & filters
     public void refreshDashboardData() {
         repository.refreshDashboardData();
     }
@@ -75,11 +115,42 @@ public class ExpenseViewModel extends AndroidViewModel {
         repository.getAnalyticsData(startDate, endDate, callback);
     }
 
+    // Budgets
     public void getCategoryBudgets(ExpenseRepository.RepositoryCallback<List<CategoryBudget>> callback) {
         repository.getCategoryBudgets(callback);
     }
 
     public void setCategoryBudget(String category, double amount, ExpenseRepository.RepositoryCallback<Void> callback) {
         repository.setCategoryBudget(category, amount, callback);
+    }
+
+    public void deleteCategoryBudget(String category, ExpenseRepository.RepositoryCallback<Void> callback) {
+        repository.deleteCategoryBudget(category, callback);
+    }
+
+    // Categories and Payment Methods
+    public void getCategories(String type, ExpenseRepository.RepositoryCallback<List<Category>> callback) {
+        repository.getCategories(type, callback);
+    }
+
+    public void insertCategory(Category category, ExpenseRepository.RepositoryCallback<Long> callback) {
+        repository.insertCategory(category, callback);
+    }
+
+    public void getPaymentMethods(ExpenseRepository.RepositoryCallback<List<PaymentMethod>> callback) {
+        repository.getPaymentMethods(callback);
+    }
+
+    // Recurring Transactions
+    public void getRecurringTransactions(ExpenseRepository.RepositoryCallback<List<RecurringTransaction>> callback) {
+        repository.getRecurringTransactions(callback);
+    }
+
+    public void insertRecurringTransaction(RecurringTransaction tx, ExpenseRepository.RepositoryCallback<Long> callback) {
+        repository.insertRecurringTransaction(tx, callback);
+    }
+
+    public void deleteRecurringTransaction(long id, ExpenseRepository.RepositoryCallback<Void> callback) {
+        repository.deleteRecurringTransaction(id, callback);
     }
 }

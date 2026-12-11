@@ -2,16 +2,29 @@ package com.smartexpense.utils;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import com.smartexpense.models.UserProfile;
 
 public class PreferenceManager {
 
     private static final String PREF_NAME = "smart_expense_preferences";
     private static final String KEY_MONTHLY_BUDGET = "key_monthly_budget";
+    private static final String KEY_MONTHLY_INCOME = "key_monthly_income";
     private static final String KEY_CURRENCY_CODE = "key_currency_code";
     private static final String KEY_CURRENCY_SYMBOL = "key_currency_symbol";
     private static final String KEY_DARK_MODE = "key_dark_mode";
     private static final String KEY_NOTIFICATIONS_ENABLED = "key_notifications_enabled";
     private static final String KEY_FIRST_LAUNCH = "key_first_launch";
+
+    // Authenticated user profile cache (never used for authorization decisions)
+    private static final String KEY_ACTIVE_UID = "key_active_uid";
+    private static final String KEY_USER_FULL_NAME = "key_user_full_name";
+    private static final String KEY_USER_EMAIL = "key_user_email";
+    private static final String KEY_USER_MOBILE = "key_user_mobile";
+    private static final String KEY_USER_OCCUPATION = "key_user_occupation";
+    private static final String KEY_ADMIN_BACKEND_URL = "key_admin_backend_url";
+    private static final String KEY_OTP_VERIFIED_UID = "key_otp_verified_uid";
+
+    public static final String DEFAULT_BACKEND_URL = "https://smart-expense-backend-1085680823356.asia-south1.run.app";
 
     public static final int MODE_SYSTEM = 0;
     public static final int MODE_LIGHT = 1;
@@ -29,6 +42,89 @@ public class PreferenceManager {
 
     public void setMonthlyBudget(double budget) {
         preferences.edit().putLong(KEY_MONTHLY_BUDGET, Double.doubleToLongBits(budget)).apply();
+    }
+
+    public double getMonthlyIncome() {
+        return Double.longBitsToDouble(preferences.getLong(KEY_MONTHLY_INCOME, Double.doubleToLongBits(0.0)));
+    }
+
+    public void setMonthlyIncome(double income) {
+        preferences.edit().putLong(KEY_MONTHLY_INCOME, Double.doubleToLongBits(income)).apply();
+    }
+
+    public String getActiveUserId() {
+        return preferences.getString(KEY_ACTIVE_UID, "");
+    }
+
+    public void setActiveUserId(String uid) {
+        preferences.edit().putString(KEY_ACTIVE_UID, uid != null ? uid : "").apply();
+    }
+
+    public String getUserFullName() {
+        return preferences.getString(KEY_USER_FULL_NAME, "");
+    }
+
+    public String getUserEmail() {
+        return preferences.getString(KEY_USER_EMAIL, "");
+    }
+
+    public String getUserMobile() {
+        return preferences.getString(KEY_USER_MOBILE, "");
+    }
+
+    public String getUserOccupation() {
+        return preferences.getString(KEY_USER_OCCUPATION, "Other");
+    }
+
+    public void saveUserProfile(UserProfile profile) {
+        if (profile == null) return;
+        preferences.edit()
+                .putString(KEY_ACTIVE_UID, profile.getUid() != null ? profile.getUid() : "")
+                .putString(KEY_USER_FULL_NAME, profile.getFullName() != null ? profile.getFullName() : "")
+                .putString(KEY_USER_EMAIL, profile.getEmail() != null ? profile.getEmail() : "")
+                .putString(KEY_USER_MOBILE, profile.getMobileNumber() != null ? profile.getMobileNumber() : "")
+                .putString(KEY_USER_OCCUPATION, profile.getOccupation() != null ? profile.getOccupation() : "Other")
+                .putLong(KEY_MONTHLY_INCOME, Double.doubleToLongBits(Math.max(0.0, profile.getMonthlyIncome())))
+                .putLong(KEY_MONTHLY_BUDGET, Double.doubleToLongBits(Math.max(0.0, profile.getMonthlyBudget())))
+                .apply();
+    }
+
+    public void clearUserSession() {
+        preferences.edit()
+                .remove(KEY_ACTIVE_UID)
+                .remove(KEY_OTP_VERIFIED_UID)
+                .remove(KEY_USER_FULL_NAME)
+                .remove(KEY_USER_EMAIL)
+                .remove(KEY_USER_MOBILE)
+                .remove(KEY_USER_OCCUPATION)
+                .remove(KEY_MONTHLY_INCOME)
+                .putLong(KEY_MONTHLY_BUDGET, Double.doubleToLongBits(25000.0))
+                .apply();
+    }
+
+    public String getOtpVerifiedUid() {
+        return preferences.getString(KEY_OTP_VERIFIED_UID, "");
+    }
+
+    public void setOtpVerifiedUid(String uid) {
+        preferences.edit().putString(KEY_OTP_VERIFIED_UID, uid != null ? uid : "").apply();
+    }
+
+    public boolean isOtpVerifiedForUser(String uid) {
+        return uid != null && !uid.isEmpty() && uid.equals(getOtpVerifiedUid());
+    }
+
+    public String getAdminBackendUrl() {
+        return preferences.getString(KEY_ADMIN_BACKEND_URL, "");
+    }
+
+    public String getEffectiveBackendUrl() {
+        String custom = getAdminBackendUrl();
+        return (custom != null && !custom.trim().isEmpty()) ? custom.trim() : DEFAULT_BACKEND_URL;
+    }
+
+    public void setAdminBackendUrl(String url) {
+        preferences.edit().putString(KEY_ADMIN_BACKEND_URL, url != null ? url.trim() : "").apply();
     }
 
     public String getCurrencyCode() {

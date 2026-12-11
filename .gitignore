@@ -5,3 +5,12 @@ build/
 */build/
 *.iml
 .DS_Store
+
+app/*.keystore
+app/*.jks
+google-services.json
+.env
+*.env
+firebase-admin/node_modules/
+*serviceAccount*.json
+*firebase-adminsdk*.json

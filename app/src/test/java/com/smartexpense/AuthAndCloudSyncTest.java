@@ -1,0 +1,118 @@
+package com.smartexpense;
+
+import com.smartexpense.models.AdminDashboardMetrics;
+import com.smartexpense.models.Expense;
+import com.smartexpense.models.UserProfile;
+import com.smartexpense.sync.FirebaseSyncManager;
+import com.smartexpense.utils.ValidationUtils;
+import java.util.Map;
+import org.junit.Test;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+public class AuthAndCloudSyncTest {
+
+    @Test
+    public void testEmailValidation() {
+        assertTrue(ValidationUtils.isValidEmail("nilesh@example.com"));
+        assertTrue(ValidationUtils.isValidEmail("user.name+tag@domain.co.in"));
+        assertFalse(ValidationUtils.isValidEmail(""));
+        assertFalse(ValidationUtils.isValidEmail("not-an-email"));
+        assertFalse(ValidationUtils.isValidEmail("user@domain"));
+    }
+
+    @Test
+    public void testPasswordAndConfirmationValidation() {
+        assertFalse(ValidationUtils.isValidPassword("12345"));
+        assertTrue(ValidationUtils.isValidPassword("123456"));
+        assertTrue(ValidationUtils.doPasswordsMatch("secret123", "secret123"));
+        assertFalse(ValidationUtils.doPasswordsMatch("secret123", "secret124"));
+    }
+
+    @Test
+    public void testOccupationAndMobileValidation() {
+        for (String occ : UserProfile.OCCUPATIONS) {
+            assertTrue(ValidationUtils.isValidOccupation(occ));
+        }
+        assertFalse(ValidationUtils.isValidOccupation("InvalidRole"));
+
+        // Mobile is optional
+        assertTrue(ValidationUtils.isValidOptionalMobile(""));
+        assertTrue(ValidationUtils.isValidOptionalMobile(null));
+        assertTrue(ValidationUtils.isValidOptionalMobile("+91 9876543210"));
+        assertFalse(ValidationUtils.isValidOptionalMobile("123"));
+        assertFalse(ValidationUtils.isValidOptionalMobile("abc1234567"));
+    }
+
+    @Test
+    public void testNonNegativeIncomeAndBudgetParsing() {
+        assertEquals(0.0, ValidationUtils.parseNonNegativeAmount("0"), 0.001);
+        assertEquals(55000.50, ValidationUtils.parseNonNegativeAmount("55000.50"), 0.001);
+        assertNull(ValidationUtils.parseNonNegativeAmount("-100"));
+        assertNull(ValidationUtils.parseNonNegativeAmount(""));
+        assertNull(ValidationUtils.parseNonNegativeAmount("abc"));
+    }
+
+    @Test
+    public void testUserProfileDefaultsAndStatus() {
+        UserProfile profile = new UserProfile(
+                "uid-123",
+                "Nilesh Jagtao",
+                "nilesh@example.com",
+                "",
+                60000.0,
+                25000.0,
+                "Salaried / Job"
+        );
+        assertEquals(UserProfile.ROLE_USER, profile.getRole());
+        assertEquals(UserProfile.STATUS_ACTIVE, profile.getAccountStatus());
+        assertFalse(profile.isDisabled());
+        assertTrue(profile.isRecentlyActive(System.currentTimeMillis()));
+
+        profile.setAccountStatus(UserProfile.STATUS_DISABLED);
+        assertTrue(profile.isDisabled());
+        assertFalse(profile.isRecentlyActive(System.currentTimeMillis()));
+    }
+
+    @Test
+    public void testExpenseFirestoreMappingPreservesAllRequiredFields() {
+        long now = System.currentTimeMillis();
+        Expense expense = new Expense("Groceries", 1250.75, "Food", "UPI", now, "Weekly vegetables");
+        expense.setUserId("user-uid-1");
+
+        Map<String, Object> doc = FirebaseSyncManager.expenseToFirestoreMap(expense, "user-uid-1");
+
+        assertEquals(expense.getSyncId(), doc.get("expenseId"));
+        assertEquals("Groceries", doc.get("title"));
+        assertEquals(1250.75, (Double) doc.get("amount"), 0.001);
+        assertEquals("Food", doc.get("category"));
+        assertEquals("Weekly vegetables", doc.get("description"));
+        assertEquals(now, doc.get("date"));
+        assertEquals(expense.getCreatedAt(), doc.get("createdAt"));
+        assertEquals("user-uid-1", doc.get("userId"));
+        assertNotNull(doc.get("syncId"));
+    }
+
+    @Test
+    public void testAdminMetricsDefaults() {
+        AdminDashboardMetrics metrics = new AdminDashboardMetrics();
+        assertEquals(0, metrics.totalRegisteredUsers);
+        assertEquals(0, metrics.activeAccountUsers);
+        assertEquals(0, metrics.totalExpenseCount);
+        assertNotNull(metrics.users);
+    }
+
+    @Test
+    public void testOtpValidation() {
+        assertTrue(ValidationUtils.isValidOtp("123456"));
+        assertTrue(ValidationUtils.isValidOtp(" 004219 "));
+        assertFalse(ValidationUtils.isValidOtp("12345"));
+        assertFalse(ValidationUtils.isValidOtp("1234567"));
+        assertFalse(ValidationUtils.isValidOtp("12ab56"));
+        assertFalse(ValidationUtils.isValidOtp(""));
+        assertFalse(ValidationUtils.isValidOtp(null));
+    }
+}

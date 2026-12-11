@@ -1,0 +1,99 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Admin access MUST only be granted via server-minted Firebase Custom Claims.
+    function isAdmin() {
+      return isAuthenticated() && request.auth.token.admin == true;
+    }
+
+    function isAccountActive(userId) {
+      return !exists(/databases/$(database)/documents/users/$(userId))
+        || get(/databases/$(database)/documents/users/$(userId)).data.accountStatus != 'disabled';
+    }
+
+    // Collection group read access for Admin Dashboard total expense aggregation
+    match /{path=**}/expenses/{expenseId} {
+      allow read: if isAdmin();
+    }
+
+    // User-isolated profile and personal financial data
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Users can create only their own profile with default 'user' role and 'active' status.
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.role == 'user'
+        && request.resource.data.accountStatus == 'active'
+        && request.resource.data.monthlyIncome is number
+        && request.resource.data.monthlyIncome >= 0
+        && request.resource.data.monthlyBudget is number
+        && request.resource.data.monthlyBudget >= 0;
+
+      // Users can update their profile fields but CANNOT escalate role or change accountStatus.
+      allow update: if (isOwner(userId)
+          && isAccountActive(userId)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.accountStatus == resource.data.accountStatus)
+        || isAdmin();
+
+      allow delete: if isOwner(userId) || isAdmin();
+
+      // User expenses subcollection
+      match /expenses/{expenseId} {
+        allow read: if (isOwner(userId) && isAccountActive(userId)) || isAdmin();
+        allow create, update: if isOwner(userId)
+          && isAccountActive(userId)
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0;
+        allow delete: if isOwner(userId) && isAccountActive(userId);
+      }
+
+      // User incomes subcollection
+      match /incomes/{incomeId} {
+        allow read: if (isOwner(userId) && isAccountActive(userId)) || isAdmin();
+        allow create, update: if isOwner(userId)
+          && isAccountActive(userId)
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0;
+        allow delete: if isOwner(userId) && isAccountActive(userId);
+      }
+
+      // User category budgets subcollection
+      match /budgets/{budgetId} {
+        allow read: if (isOwner(userId) && isAccountActive(userId)) || isAdmin();
+        allow create, update: if isOwner(userId)
+          && isAccountActive(userId)
+          && request.resource.data.budgetAmount is number
+          && request.resource.data.budgetAmount >= 0;
+        allow delete: if isOwner(userId) && isAccountActive(userId);
+      }
+
+      // User recurring transactions subcollection
+      match /recurring/{recurringId} {
+        allow read: if (isOwner(userId) && isAccountActive(userId)) || isAdmin();
+        allow write: if isOwner(userId) && isAccountActive(userId);
+      }
+    }
+
+    // OTP hashes are managed exclusively by the trusted server via Firebase Admin SDK
+    match /otp_verifications/{otpId} {
+      allow read, write: if false;
+    }
+
+    // Deny all unauthorized access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

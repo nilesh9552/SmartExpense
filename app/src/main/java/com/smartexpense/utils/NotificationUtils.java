@@ -13,11 +13,14 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import com.smartexpense.R;
 import com.smartexpense.activities.MainActivity;
+import com.smartexpense.activities.LoginActivity;
 
 public class NotificationUtils {
 
     public static final String CHANNEL_ID_BUDGET = "channel_smart_expense_budget";
+    public static final String CHANNEL_ID_UPDATES = "channel_smart_expense_updates";
     private static final int NOTIFICATION_ID_BUDGET = 1001;
+    private static final int NOTIFICATION_ID_UPDATE = 1002;
 
     public static void createNotificationChannel(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -30,7 +33,38 @@ public class NotificationUtils {
             NotificationManager notificationManager = context.getSystemService(NotificationManager.class);
             if (notificationManager != null) {
                 notificationManager.createNotificationChannel(channel);
+                NotificationChannel updates = new NotificationChannel(
+                        CHANNEL_ID_UPDATES,
+                        context.getString(R.string.update_channel_name),
+                        NotificationManager.IMPORTANCE_DEFAULT);
+                updates.setDescription(context.getString(R.string.update_channel_description));
+                notificationManager.createNotificationChannel(updates);
             }
+        }
+    }
+
+    public static boolean notifyUpdateAvailable(Context context, String versionName) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ActivityCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) return false;
+        Intent intent = new Intent(context, LoginActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        intent.putExtra(UpdateManager.EXTRA_FORCE_CHECK, true);
+        PendingIntent pendingIntent = PendingIntent.getActivity(
+                context, 1002, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0));
+        NotificationCompat.Builder notification = new NotificationCompat.Builder(context, CHANNEL_ID_UPDATES)
+                .setSmallIcon(R.drawable.ic_wallet)
+                .setContentTitle(context.getString(R.string.update_notification_title))
+                .setContentText(context.getString(R.string.update_notification_text, versionName))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true);
+        try {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_UPDATE, notification.build());
+            return true;
+        } catch (SecurityException ignored) {
+            return false;
         }
     }
 

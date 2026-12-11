@@ -136,8 +136,7 @@ public class AnalyticsFragment extends Fragment {
             tvDailyAvg.setText(CurrencyHelper.formatAmount(requireContext(), dailyAvg));
 
             // Total transactions
-            int count = result.expenses != null ? result.expenses.size() : 0;
-            tvTxCount.setText(String.valueOf(count));
+            tvTxCount.setText(String.valueOf(result.expenseCount));
 
             // Top category
             if (result.summaries != null && !result.summaries.isEmpty()) {

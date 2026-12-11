@@ -40,6 +40,7 @@
     <color name="text_primary">@color/text_primary_light</color>
     <color name="text_secondary">@color/text_secondary_light</color>
     <color name="text_muted">@color/text_muted_light</color>
+    <color name="text_hint">#94A3B8</color>
     <color name="divider">@color/divider_light</color>
     <color name="card_stroke">@color/card_stroke_light</color>
 

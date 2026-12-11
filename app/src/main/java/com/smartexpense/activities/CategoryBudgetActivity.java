@@ -15,6 +15,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.smartexpense.R;
 import com.smartexpense.adapters.CategoryBudgetAdapter;
 import com.smartexpense.models.CategoryBudget;
+import com.smartexpense.utils.AuthGuard;
 import com.smartexpense.utils.CurrencyHelper;
 import com.smartexpense.viewmodels.ExpenseViewModel;
 import com.smartexpense.viewmodels.ExpenseViewModelFactory;
@@ -29,6 +30,7 @@ public class CategoryBudgetActivity extends AppCompatActivity implements Categor
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!AuthGuard.requireAuthenticatedUser(this)) return;
         setContentView(R.layout.activity_category_budget);
 
         viewModel = new ViewModelProvider(this, new ExpenseViewModelFactory(getApplication())).get(ExpenseViewModel.class);

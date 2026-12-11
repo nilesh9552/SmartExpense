@@ -1,0 +1,9 @@
+.gcloudignore
+.git
+.env
+.env.*
+node_modules/
+backup-before-upgrade/
+*.pem
+*serviceAccount*.json
+*service-account*.json

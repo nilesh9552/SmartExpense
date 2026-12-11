@@ -19,6 +19,7 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.smartexpense.R;
 import com.smartexpense.models.Expense;
+import com.smartexpense.utils.AuthGuard;
 import com.smartexpense.utils.DateUtils;
 import com.smartexpense.utils.NotificationUtils;
 import com.smartexpense.utils.PreferenceManager;
@@ -55,6 +56,7 @@ public class AddEditExpenseActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!AuthGuard.requireAuthenticatedUser(this)) return;
         setContentView(R.layout.activity_add_edit_expense);
 
         prefManager = new PreferenceManager(this);

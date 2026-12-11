@@ -18,17 +18,21 @@ import com.smartexpense.fragments.AnalyticsFragment;
 import com.smartexpense.fragments.DashboardFragment;
 import com.smartexpense.fragments.HistoryFragment;
 import com.smartexpense.fragments.SettingsFragment;
+import com.smartexpense.repositories.ExpenseRepository;
+import com.smartexpense.sync.FirebaseSyncManager;
+import com.smartexpense.utils.AuthGuard;
+import com.smartexpense.utils.UpdateManager;
 
 public class MainActivity extends AppCompatActivity {
 
     private BottomNavigationView bottomNav;
     private FloatingActionButton fabAddExpense;
 
-    private final Fragment dashboardFragment = new DashboardFragment();
-    private final Fragment historyFragment = new HistoryFragment();
-    private final Fragment analyticsFragment = new AnalyticsFragment();
-    private final Fragment settingsFragment = new SettingsFragment();
-    private Fragment activeFragment = dashboardFragment;
+    private Fragment dashboardFragment;
+    private Fragment historyFragment;
+    private Fragment analyticsFragment;
+    private Fragment settingsFragment;
+    private Fragment activeFragment;
 
     private final ActivityResultLauncher<String> requestPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
@@ -38,11 +42,27 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!AuthGuard.requireAuthenticatedUser(this)) return;
+
         setContentView(R.layout.activity_main);
 
         initViews();
         setupNavigation(savedInstanceState);
         checkNotificationPermission();
+
+        // Trigger delta cloud sync when online
+        FirebaseSyncManager.getInstance(this).syncPendingOperations(() -> runOnUiThread(() ->
+                ExpenseRepository.getInstance(this).onUserSessionChanged()
+        ));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (AuthGuard.requireAuthenticatedUser(this)) {
+            UpdateManager.resumePendingInstall(this);
+            UpdateManager.checkInBackground(this);
+        }
     }
 
     private void initViews() {
@@ -59,6 +79,10 @@ public class MainActivity extends AppCompatActivity {
         FragmentManager fm = getSupportFragmentManager();
 
         if (savedInstanceState == null) {
+            dashboardFragment = new DashboardFragment();
+            historyFragment = new HistoryFragment();
+            analyticsFragment = new AnalyticsFragment();
+            settingsFragment = new SettingsFragment();
             fm.beginTransaction()
                     .add(R.id.fragment_container, settingsFragment, "4").hide(settingsFragment)
                     .add(R.id.fragment_container, analyticsFragment, "3").hide(analyticsFragment)
@@ -66,6 +90,16 @@ public class MainActivity extends AppCompatActivity {
                     .add(R.id.fragment_container, dashboardFragment, "1")
                     .commit();
             activeFragment = dashboardFragment;
+        } else {
+            dashboardFragment = fm.findFragmentByTag("1");
+            historyFragment = fm.findFragmentByTag("2");
+            analyticsFragment = fm.findFragmentByTag("3");
+            settingsFragment = fm.findFragmentByTag("4");
+            if (dashboardFragment == null) dashboardFragment = new DashboardFragment();
+            if (historyFragment == null) historyFragment = new HistoryFragment();
+            if (analyticsFragment == null) analyticsFragment = new AnalyticsFragment();
+            if (settingsFragment == null) settingsFragment = new SettingsFragment();
+            activeFragment = dashboardFragment.isHidden() ? (historyFragment.isHidden() ? (analyticsFragment.isHidden() ? settingsFragment : analyticsFragment) : historyFragment) : dashboardFragment;
         }
 
         bottomNav.setOnItemSelectedListener(item -> {

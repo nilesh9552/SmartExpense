@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Smart Expense</string>
+    <string name="update_failed">The update could not be downloaded or verified. Please try again later.</string>
+    <string name="update_allow_install">Allow SmartExpense to request installation of this update in Android settings.</string>
+    <string name="update_open_settings">Open settings</string>
+    <string name="update_later">Later</string>
+    <string name="update_channel_name">App updates</string>
+    <string name="update_channel_description">Notifications when a new SmartExpense version is ready</string>
+    <string name="update_notification_title">SmartExpense update available</string>
+    <string name="update_notification_text">Version %1$s is ready. Tap to download and install.</string>
 
     <!-- Navigation -->
     <string name="nav_home">Home</string>
@@ -128,4 +136,136 @@
     <string name="dialog_confirm">Confirm</string>
     <string name="dialog_cancel">Cancel</string>
     <string name="dialog_close">Close</string>
+
+    <!-- Widget & Quick Add -->
+    <string name="quick_expense_entry_title">Quick Expense Entry</string>
+    <string name="quick_expense_entry_subtitle">Record expense directly to ledger</string>
+    <string name="hint_expense_title">Expense Title</string>
+    <string name="hint_notes_optional">Notes (optional)</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_save">Save</string>
+    <string name="btn_quick_add">+ Quick Add</string>
+    <string name="widget_today_label">Today</string>
+    <string name="widget_month_label">This Month</string>
+    <string name="error_amount_required">Amount is required</string>
+    <string name="error_amount_positive">Amount must be greater than zero</string>
+    <string name="error_title_required">Title is required</string>
+
+    <!-- Income Management -->
+    <string name="add_income_title">Record Income</string>
+    <string name="edit_income_title">Edit Income</string>
+    <string name="income_name">Income Name</string>
+    <string name="total_income">Total Income</string>
+    <string name="net_balance">Net Balance</string>
+    <string name="msg_income_saved">Income recorded successfully</string>
+    <string name="msg_income_updated">Income updated successfully</string>
+    <string name="msg_income_deleted">Income deleted</string>
+
+    <!-- Recurring Transactions -->
+    <string name="recurring_transactions_title">Recurring Transactions</string>
+    <string name="add_recurring_transaction">New Recurring Rule</string>
+    <string name="frequency_daily">Daily</string>
+    <string name="frequency_weekly">Weekly</string>
+    <string name="frequency_monthly">Monthly</string>
+    <string name="frequency_yearly">Yearly</string>
+    <string name="auto_record_label">Auto-record when due</string>
+
+    <!-- Cloud Sync & Auth -->
+    <string name="google_sign_in">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="delete_account">Delete Account &amp; Cloud Data</string>
+    <string name="sync_now">Synchronize Now</string>
+    <string name="sync_status_offline">Working Offline</string>
+    <string name="sync_status_synced">Cloud Synchronized</string>
+    <string name="delete_account_confirm">Are you sure you want to delete your cloud account and all associated cloud data? Local data will also be reset.</string>
+
+    <!-- Sheets & Export/Import -->
+    <string name="export_pdf_report">Export PDF Financial Report</string>
+    <string name="import_csv">Import Transactions from CSV</string>
+    <string name="google_sheets_backup">Google Sheets Backup</string>
+    <string name="google_sheets_desc">Export or backup structured records to your personal Google Sheets</string>
+
+    <!-- Authentication & Profile -->
+    <string name="login_title">Sign In</string>
+    <string name="login_subtitle">Personal Expense Ledger</string>
+    <string name="login_description">Sign in to access your synced expenses, income, and monthly budgets.</string>
+    <string name="register_title">Create Account</string>
+    <string name="register_subtitle">Set up your profile and monthly financial targets.</string>
+    <string name="edit_profile_title">Profile &amp; Monthly Income</string>
+    <string name="pref_profile_income">Profile &amp; Monthly Income</string>
+    <string name="pref_profile_income_desc">Update name, occupation, income and budget</string>
+    <string name="label_full_name">Full Name</string>
+    <string name="label_email">Email Address</string>
+    <string name="label_mobile_optional">Mobile Number (Optional)</string>
+    <string name="label_occupation">Occupation</string>
+    <string name="label_monthly_income">Monthly Income</string>
+    <string name="label_monthly_budget">Monthly Budget</string>
+    <string name="label_password">Password</string>
+    <string name="label_confirm_password">Confirm Password</string>
+    <string name="forgot_password">Forgot password?</string>
+    <string name="action_sign_in">Sign In</string>
+    <string name="action_create_account">Create an Account</string>
+    <string name="action_save_profile">Save Profile</string>
+    <string name="already_have_account">Already have an account? Sign in</string>
+    <string name="reset_password_title">Reset Password</string>
+    <string name="reset_password_message">Enter your registered email address to receive a password reset link.</string>
+    <string name="action_send_reset">Send Reset Link</string>
+    <string name="sign_out_desc">End current session on this device</string>
+    <string name="confirm_sign_out_message">Are you sure you want to sign out? Your cloud data remains safely stored in your account.</string>
+    <string name="msg_welcome_back">Signed in as %1$s</string>
+    <string name="msg_registration_success">Account created successfully</string>
+    <string name="msg_profile_updated">Profile updated successfully</string>
+
+    <!-- Auth Validation Errors -->
+    <string name="error_full_name_invalid">Enter your full name (at least 2 characters)</string>
+    <string name="error_invalid_email">Enter a valid email address</string>
+    <string name="error_mobile_invalid">Enter a valid mobile number (7–15 digits) or leave blank</string>
+    <string name="error_occupation_required">Please select an occupation</string>
+    <string name="error_non_negative_amount">Enter a valid amount (0 or greater)</string>
+    <string name="error_password_required">Password is required</string>
+    <string name="error_password_length">Password must be at least 6 characters</string>
+    <string name="error_password_mismatch">Passwords do not match</string>
+    <string name="error_login_failed_title">Sign In Failed</string>
+    <string name="error_registration_failed_title">Registration Failed</string>
+
+    <!-- Admin Portal -->
+    <string name="admin_portal_link">Admin Portal</string>
+    <string name="server_url_link">Server URL</string>
+
+    <!-- Email OTP Verification -->
+    <string name="otp_verification_title">Email Verification</string>
+    <string name="otp_enter_code_heading">Verify your email</string>
+    <string name="otp_sent_to">Enter the 6-digit verification code sent to %1$s</string>
+    <string name="label_otp_code">6-Digit OTP Code</string>
+    <string name="action_verify_otp">Verify Code</string>
+    <string name="action_verify_and_register">Verify &amp; Create Account</string>
+    <string name="action_verify_and_sign_in">Verify &amp; Sign In</string>
+    <string name="action_resend_otp">Resend OTP</string>
+    <string name="error_otp_invalid">Enter the 6-digit numeric OTP code</string>
+    <string name="forgot_password_otp_heading">Reset password via Email OTP</string>
+    <string name="forgot_password_otp_desc">Enter your registered email address to receive a 6-digit verification code.</string>
+    <string name="action_send_otp">Send OTP</string>
+    <string name="label_new_password">New Password</string>
+    <string name="action_verify_and_reset_password">Verify OTP &amp; Reset Password</string>
+    <string name="admin_login_title">Admin Sign In</string>
+    <string name="admin_portal_heading">Administrator Access</string>
+    <string name="admin_portal_desc">Sign in with an administrator account verified via Firebase Custom Claims.</string>
+    <string name="action_admin_sign_in">Verify &amp; Sign In</string>
+    <string name="admin_security_note">Admin privileges are enforced on the server via Firebase Custom Claims and Firestore Security Rules.</string>
+    <string name="admin_dashboard_title">Admin Dashboard</string>
+    <string name="admin_total_users">Registered Users</string>
+    <string name="admin_active_users">Active Accounts</string>
+    <string name="admin_total_expenses">Total Expenses</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="admin_backend_url">Backend URL</string>
+    <string name="admin_search_users_hint">Search users by name or email…</string>
+    <string name="admin_no_users">No registered users found</string>
+    <string name="admin_user_profile_title">User Profile</string>
+    <string name="admin_user_expenses_header">User Expense History</string>
+    <string name="admin_no_user_expenses">No expenses found for this period</string>
+    <string name="action_disable_account">Disable Account</string>
+    <string name="action_enable_account">Enable Account</string>
+
+    <!-- Attribution -->
+    <string name="developer_credit">This application is made by Nilesh Jagtao</string>
 </resources>

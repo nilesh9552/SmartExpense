@@ -19,6 +19,7 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.smartexpense.R;
 import com.smartexpense.activities.AddEditExpenseActivity;
+import com.smartexpense.activities.AddEditIncomeActivity;
 import com.smartexpense.activities.MainActivity;
 import com.smartexpense.adapters.CategorySummaryAdapter;
 import com.smartexpense.adapters.ExpenseAdapter;
@@ -34,8 +35,11 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
     private ExpenseViewModel viewModel;
     private PreferenceManager prefManager;
 
+    private TextView tvGreeting;
     private TextView tvCurrentMonthBadge;
     private TextView tvTotalMonthlySpent;
+    private TextView tvMonthlyIncome;
+    private TextView tvNetBalance;
     private TextView tvBudgetLabel;
     private TextView tvBudgetPercent;
     private ProgressBar pbMonthlyBudget;
@@ -43,6 +47,7 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
     private TextView tvBudgetStatusPill;
     private TextView tvTodaySpent;
     private MaterialCardView cardQuickAdd;
+    private MaterialCardView cardQuickAddIncome;
     private TextView btnViewAll;
     private TextView tvEmptyCategories;
     private LinearLayout layoutEmptyRecent;
@@ -74,14 +79,29 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
     @Override
     public void onResume() {
         super.onResume();
+        updateHeaderUser();
         if (viewModel != null) {
             viewModel.refreshDashboardData();
         }
     }
 
+    private void updateHeaderUser() {
+        if (tvGreeting != null && prefManager != null) {
+            String fullName = prefManager.getUserFullName();
+            if (fullName != null && !fullName.trim().isEmpty()) {
+                tvGreeting.setText(fullName.trim());
+            } else {
+                tvGreeting.setText("Financial Overview");
+            }
+        }
+    }
+
     private void initViews(View view) {
+        tvGreeting = view.findViewById(R.id.tv_greeting);
         tvCurrentMonthBadge = view.findViewById(R.id.tv_current_month_badge);
         tvTotalMonthlySpent = view.findViewById(R.id.tv_total_monthly_spent);
+        tvMonthlyIncome = view.findViewById(R.id.tv_monthly_income);
+        tvNetBalance = view.findViewById(R.id.tv_net_balance);
         tvBudgetLabel = view.findViewById(R.id.tv_budget_label);
         tvBudgetPercent = view.findViewById(R.id.tv_budget_percent);
         pbMonthlyBudget = view.findViewById(R.id.pb_monthly_budget);
@@ -89,6 +109,7 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
         tvBudgetStatusPill = view.findViewById(R.id.tv_budget_status_pill);
         tvTodaySpent = view.findViewById(R.id.tv_today_spent);
         cardQuickAdd = view.findViewById(R.id.card_quick_add);
+        cardQuickAddIncome = view.findViewById(R.id.card_quick_add_income);
         btnViewAll = view.findViewById(R.id.btn_view_all_history);
         tvEmptyCategories = view.findViewById(R.id.tv_empty_categories);
         layoutEmptyRecent = view.findViewById(R.id.layout_empty_recent);
@@ -96,9 +117,15 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
         rvRecentExpenses = view.findViewById(R.id.rv_recent_expenses);
 
         tvCurrentMonthBadge.setText(DateUtils.formatMonthYear(System.currentTimeMillis()));
+        updateHeaderUser();
 
         cardQuickAdd.setOnClickListener(v -> {
-            Intent intent = new Intent(requireContext(), AddEditExpenseActivity.class);
+            Intent intent = new Intent(requireActivity(), AddEditExpenseActivity.class);
+            startActivity(intent);
+        });
+
+        cardQuickAddIncome.setOnClickListener(v -> {
+            Intent intent = new Intent(requireActivity(), AddEditIncomeActivity.class);
             startActivity(intent);
         });
 
@@ -120,66 +147,85 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
     }
 
     private void observeViewModel() {
-        viewModel.getTodaySpending().observe(getViewLifecycleOwner(), todaySpent -> {
-            if (todaySpent != null) {
-                tvTodaySpent.setText(CurrencyHelper.formatAmount(requireContext(), todaySpent));
-            }
+        // Today's spending
+        viewModel.getTodaySpending().observe(getViewLifecycleOwner(), spent -> {
+            tvTodaySpent.setText(CurrencyHelper.formatAmount(requireContext(), spent != null ? spent : 0.0));
         });
 
-        viewModel.getMonthlySpending().observe(getViewLifecycleOwner(), monthSpent -> {
-            if (monthSpent == null) monthSpent = 0.0;
-            tvTotalMonthlySpent.setText(CurrencyHelper.formatAmount(requireContext(), monthSpent));
+        // Monthly income
+        viewModel.getMonthlyIncome().observe(getViewLifecycleOwner(), income -> {
+            tvMonthlyIncome.setText(CurrencyHelper.formatAmount(requireContext(), income != null ? income : 0.0));
+        });
+
+        // Net balance
+        viewModel.getNetBalance().observe(getViewLifecycleOwner(), balance -> {
+            double bal = balance != null ? balance : 0.0;
+            tvNetBalance.setText(CurrencyHelper.formatAmount(requireContext(), bal));
+            int color = bal >= 0 ? R.color.status_good : R.color.status_danger;
+            tvNetBalance.setTextColor(ContextCompat.getColor(requireContext(), color));
+        });
+
+        // Monthly spending & Budget progress
+        viewModel.getMonthlySpending().observe(getViewLifecycleOwner(), spent -> {
+            double totalSpent = spent != null ? spent : 0.0;
+            tvTotalMonthlySpent.setText(CurrencyHelper.formatAmount(requireContext(), totalSpent));
 
             double budget = prefManager.getMonthlyBudget();
-            tvBudgetLabel.setText("Budget: " + CurrencyHelper.formatAmount(requireContext(), budget));
+            tvBudgetLabel.setText(getString(R.string.monthly_budget) + ": " + CurrencyHelper.formatAmount(requireContext(), budget));
 
-            double remaining = budget - monthSpent;
-            if (remaining >= 0) {
-                tvRemainingBudget.setText(CurrencyHelper.formatAmount(requireContext(), remaining));
-                tvRemainingBudget.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_good));
+            if (budget > 0) {
+                int percentage = (int) Math.round((totalSpent / budget) * 100);
+                pbMonthlyBudget.setProgress(Math.min(percentage, 100));
+                tvBudgetPercent.setText(getString(R.string.budget_used, percentage));
+
+                double remaining = budget - totalSpent;
+                if (remaining >= 0) {
+                    tvRemainingBudget.setText(CurrencyHelper.formatAmount(requireContext(), remaining));
+                    tvRemainingBudget.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_good));
+
+                    if (percentage >= 80) {
+                        tvBudgetStatusPill.setText("Caution (80%+)");
+                        tvBudgetStatusPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_warning));
+                    } else {
+                        tvBudgetStatusPill.setText("On Track");
+                        tvBudgetStatusPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_good));
+                    }
+                } else {
+                    tvRemainingBudget.setText("-" + CurrencyHelper.formatAmount(requireContext(), Math.abs(remaining)));
+                    tvRemainingBudget.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_danger));
+
+                    tvBudgetStatusPill.setText("Exceeded!");
+                    tvBudgetStatusPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_danger));
+                }
             } else {
-                tvRemainingBudget.setText("- " + CurrencyHelper.formatAmount(requireContext(), Math.abs(remaining)));
-                tvRemainingBudget.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_danger));
-            }
-
-            int percent = budget > 0 ? (int) Math.round((monthSpent / budget) * 100) : 0;
-            pbMonthlyBudget.setProgress(Math.min(percent, 100));
-            tvBudgetPercent.setText(percent + "% used");
-
-            if (percent >= 100) {
-                tvBudgetStatusPill.setText("Over Budget");
-                tvBudgetStatusPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_danger));
-                tvBudgetPercent.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_danger));
-            } else if (percent >= 80) {
-                tvBudgetStatusPill.setText("Approaching");
-                tvBudgetStatusPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_warning));
-                tvBudgetPercent.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_warning));
-            } else {
-                tvBudgetStatusPill.setText("On Track");
-                tvBudgetStatusPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_good));
-                tvBudgetPercent.setTextColor(ContextCompat.getColor(requireContext(), R.color.primary));
+                pbMonthlyBudget.setProgress(0);
+                tvBudgetPercent.setText("No budget set");
+                tvRemainingBudget.setText("—");
+                tvBudgetStatusPill.setText("No Limit");
             }
         });
 
+        // Category breakdown
         viewModel.getMonthlyCategories().observe(getViewLifecycleOwner(), summaries -> {
             if (summaries != null && !summaries.isEmpty()) {
-                categorySummaryAdapter.setSummaries(summaries);
-                rvCategorySummary.setVisibility(View.VISIBLE);
                 tvEmptyCategories.setVisibility(View.GONE);
+                rvCategorySummary.setVisibility(View.VISIBLE);
+                categorySummaryAdapter.setSummaries(summaries);
             } else {
-                rvCategorySummary.setVisibility(View.GONE);
                 tvEmptyCategories.setVisibility(View.VISIBLE);
+                rvCategorySummary.setVisibility(View.GONE);
             }
         });
 
-        viewModel.getRecentExpenses().observe(getViewLifecycleOwner(), recent -> {
-            if (recent != null && !recent.isEmpty()) {
-                expenseAdapter.setExpenses(recent);
-                rvRecentExpenses.setVisibility(View.VISIBLE);
+        // Recent expenses
+        viewModel.getRecentExpenses().observe(getViewLifecycleOwner(), expenses -> {
+            if (expenses != null && !expenses.isEmpty()) {
                 layoutEmptyRecent.setVisibility(View.GONE);
+                rvRecentExpenses.setVisibility(View.VISIBLE);
+                expenseAdapter.setExpenses(expenses);
             } else {
-                rvRecentExpenses.setVisibility(View.GONE);
                 layoutEmptyRecent.setVisibility(View.VISIBLE);
+                rvRecentExpenses.setVisibility(View.GONE);
             }
         });
     }
@@ -191,7 +237,7 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
 
     @Override
     public void onExpenseEdit(Expense expense) {
-        Intent intent = new Intent(requireContext(), AddEditExpenseActivity.class);
+        Intent intent = new Intent(requireActivity(), AddEditExpenseActivity.class);
         intent.putExtra(AddEditExpenseActivity.EXTRA_EXPENSE_ID, expense.getId());
         startActivity(intent);
     }
@@ -202,9 +248,7 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
                 .setTitle(R.string.dialog_delete_title)
                 .setMessage(getString(R.string.dialog_delete_message, expense.getName()))
                 .setPositiveButton(R.string.action_delete, (dialog, which) -> {
-                    viewModel.deleteExpense(expense.getId(), rows -> {
-                        viewModel.refreshDashboardData();
-                    });
+                    viewModel.deleteExpense(expense.getId(), null);
                 })
                 .setNegativeButton(R.string.dialog_cancel, null)
                 .show();

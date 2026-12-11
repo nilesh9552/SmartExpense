@@ -10,6 +10,7 @@ public class DateUtils {
     private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("dd MMM yyyy", Locale.getDefault());
     private static final SimpleDateFormat MONTH_YEAR_FORMAT = new SimpleDateFormat("MMMM yyyy", Locale.getDefault());
     private static final SimpleDateFormat CSV_DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault());
+    private static final SimpleDateFormat TIME_FORMAT = new SimpleDateFormat("HH:mm", Locale.getDefault());
     private static final SimpleDateFormat DAY_SHORT_FORMAT = new SimpleDateFormat("EEE", Locale.getDefault());
 
     public static String formatDate(long timestamp) {
@@ -39,6 +40,10 @@ public class DateUtils {
 
     public static String formatCsvDate(long timestamp) {
         return CSV_DATE_FORMAT.format(new Date(timestamp));
+    }
+
+    public static String formatTime(long timestamp) {
+        return TIME_FORMAT.format(new Date(timestamp));
     }
 
     public static String formatDayShort(long timestamp) {

@@ -1,16 +1,41 @@
 package com.smartexpense.models;
 
+import androidx.room.ColumnInfo;
+import androidx.room.Entity;
+import androidx.room.Ignore;
+import androidx.room.PrimaryKey;
 import java.io.Serializable;
 
 /**
  * Model representing budget allocation and spent amount for a specific category.
  */
+@Entity(tableName = "category_budgets")
 public class CategoryBudget implements Serializable {
+
+    @PrimaryKey(autoGenerate = true)
+    @ColumnInfo(name = "id")
     private long id;
+
+    @ColumnInfo(name = "category")
     private String category;
+
+    @ColumnInfo(name = "budget_amount")
     private double budgetAmount;
+
+    @Ignore
     private double spentAmount;
 
+    public CategoryBudget() {
+    }
+
+    @Ignore
+    public CategoryBudget(long id, String category, double budgetAmount) {
+        this.id = id;
+        this.category = category;
+        this.budgetAmount = budgetAmount;
+    }
+
+    @Ignore
     public CategoryBudget(long id, String category, double budgetAmount, double spentAmount) {
         this.id = id;
         this.category = category;
@@ -18,6 +43,7 @@ public class CategoryBudget implements Serializable {
         this.spentAmount = spentAmount;
     }
 
+    @Ignore
     public CategoryBudget(String category, double budgetAmount, double spentAmount) {
         this(0, category, budgetAmount, spentAmount);
     }

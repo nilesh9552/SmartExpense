@@ -1,6 +1,8 @@
 package com.smartexpense.fragments;
 
+import android.app.Activity;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -11,6 +13,8 @@ import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -20,10 +24,19 @@ import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.smartexpense.R;
+import com.smartexpense.activities.AuthActivity;
 import com.smartexpense.activities.CategoryBudgetActivity;
+import com.smartexpense.activities.EditProfileActivity;
+import com.smartexpense.activities.LoginActivity;
+import com.smartexpense.activities.RecurringTransactionsActivity;
 import com.smartexpense.models.Expense;
+import com.smartexpense.repositories.ExpenseRepository;
+import com.smartexpense.sync.FirebaseSyncManager;
 import com.smartexpense.utils.CsvExportHelper;
+import com.smartexpense.utils.CsvImportHelper;
 import com.smartexpense.utils.CurrencyHelper;
+import com.smartexpense.utils.GoogleSheetsBackupHelper;
+import com.smartexpense.utils.PdfReportHelper;
 import com.smartexpense.utils.PreferenceManager;
 import com.smartexpense.viewmodels.ExpenseViewModel;
 import com.smartexpense.viewmodels.ExpenseViewModelFactory;
@@ -35,16 +48,34 @@ public class SettingsFragment extends Fragment {
     private PreferenceManager prefManager;
     private ExpenseViewModel viewModel;
 
+    private LinearLayout itemEditProfile;
+    private TextView tvProfileSummary;
+    private LinearLayout itemAccountSync;
+    private TextView tvAccountSyncSummary;
+    private LinearLayout itemSignOut;
     private LinearLayout itemCurrency;
     private TextView tvCurrentCurrency;
     private LinearLayout itemMonthlyBudget;
     private TextView tvCurrentMonthlyBudget;
     private LinearLayout itemCategoryBudgets;
+    private LinearLayout itemRecurring;
     private LinearLayout itemDarkMode;
     private TextView tvDarkModeStatus;
     private LinearLayout itemExportCsv;
-    private LinearLayout itemBackupRestore;
+    private LinearLayout itemExportPdf;
+    private LinearLayout itemImportCsv;
+    private LinearLayout itemGoogleSheets;
     private MaterialCardView cardAboutApp;
+
+    private final ActivityResultLauncher<Intent> importCsvLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                    Uri uri = result.getData().getData();
+                    if (uri != null) {
+                        handleCsvImport(uri);
+                    }
+                }
+            });
 
     @Nullable
     @Override
@@ -71,19 +102,42 @@ public class SettingsFragment extends Fragment {
     }
 
     private void initViews(View view) {
+        itemEditProfile = view.findViewById(R.id.item_pref_edit_profile);
+        tvProfileSummary = view.findViewById(R.id.tv_profile_summary);
+        itemAccountSync = view.findViewById(R.id.item_pref_account_sync);
+        tvAccountSyncSummary = view.findViewById(R.id.tv_account_sync_summary);
+        itemSignOut = view.findViewById(R.id.item_pref_sign_out);
         itemCurrency = view.findViewById(R.id.item_pref_currency);
         tvCurrentCurrency = view.findViewById(R.id.tv_current_currency);
         itemMonthlyBudget = view.findViewById(R.id.item_pref_monthly_budget);
         tvCurrentMonthlyBudget = view.findViewById(R.id.tv_current_monthly_budget);
         itemCategoryBudgets = view.findViewById(R.id.item_pref_category_budgets);
+        itemRecurring = view.findViewById(R.id.item_pref_recurring);
         itemDarkMode = view.findViewById(R.id.item_pref_dark_mode);
         tvDarkModeStatus = view.findViewById(R.id.tv_dark_mode_status);
         itemExportCsv = view.findViewById(R.id.item_pref_export_csv);
-        itemBackupRestore = view.findViewById(R.id.item_pref_backup_restore);
+        itemExportPdf = view.findViewById(R.id.item_pref_export_pdf);
+        itemImportCsv = view.findViewById(R.id.item_pref_import_csv);
+        itemGoogleSheets = view.findViewById(R.id.item_pref_google_sheets);
         cardAboutApp = view.findViewById(R.id.card_about_app);
     }
 
     private void displayCurrentSettings() {
+        FirebaseSyncManager sync = FirebaseSyncManager.getInstance(requireContext());
+        if (sync.isUserSignedIn() && sync.getCurrentUser() != null) {
+            tvAccountSyncSummary.setText("Signed in: " + sync.getCurrentUser().getEmail());
+        } else {
+            tvAccountSyncSummary.setText("Not signed in");
+        }
+
+        String fullName = prefManager.getUserFullName();
+        double income = prefManager.getMonthlyIncome();
+        if (!fullName.isEmpty()) {
+            tvProfileSummary.setText(fullName + " • Income: " + CurrencyHelper.formatAmount(requireContext(), income));
+        } else {
+            tvProfileSummary.setText(R.string.pref_profile_income_desc);
+        }
+
         // Currency
         String currCode = prefManager.getCurrencyCode();
         String currSymbol = prefManager.getCurrencySymbol();
@@ -105,81 +159,100 @@ public class SettingsFragment extends Fragment {
     }
 
     private void setupClickListeners() {
-        itemCurrency.setOnClickListener(v -> showCurrencyDialog());
-        itemMonthlyBudget.setOnClickListener(v -> showBudgetDialog());
-        itemCategoryBudgets.setOnClickListener(v -> {
-            Intent intent = new Intent(requireContext(), CategoryBudgetActivity.class);
-            startActivity(intent);
+        itemEditProfile.setOnClickListener(v -> {
+            startActivity(new Intent(requireContext(), EditProfileActivity.class));
         });
+
+        itemAccountSync.setOnClickListener(v -> {
+            startActivity(new Intent(requireContext(), AuthActivity.class));
+        });
+
+        itemSignOut.setOnClickListener(v -> confirmSignOut());
+
+        itemCurrency.setOnClickListener(v -> showCurrencyPickerDialog());
+
+        itemMonthlyBudget.setOnClickListener(v -> showSetBudgetDialog());
+
+        itemCategoryBudgets.setOnClickListener(v -> {
+            startActivity(new Intent(requireContext(), CategoryBudgetActivity.class));
+        });
+
+        itemRecurring.setOnClickListener(v -> {
+            startActivity(new Intent(requireContext(), RecurringTransactionsActivity.class));
+        });
+
         itemDarkMode.setOnClickListener(v -> showDarkModeDialog());
-        itemExportCsv.setOnClickListener(v -> exportExpensesCsv());
-        itemBackupRestore.setOnClickListener(v -> showBackupRestoreDialog());
-        cardAboutApp.setOnClickListener(v -> showAboutDialog());
+
+        itemExportCsv.setOnClickListener(v -> handleExportCsv());
+
+        itemExportPdf.setOnClickListener(v -> handleExportPdf());
+
+        itemImportCsv.setOnClickListener(v -> {
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.setType("text/*");
+            importCsvLauncher.launch(Intent.createChooser(intent, "Select CSV File"));
+        });
+
+        itemGoogleSheets.setOnClickListener(v -> handleGoogleSheetsBackup());
+
+        cardAboutApp.setOnClickListener(v -> {
+            new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.app_name)
+                    .setMessage("Version 1.0.0\n\nThis application is made by Nilesh Jagtao.\n\nSmartExpense is an offline-first personal financial manager with Room persistence and Firebase Cloud Firestore synchronization.")
+                    .setPositiveButton(R.string.dialog_close, null)
+                    .show();
+        });
     }
 
-    private void showCurrencyDialog() {
-        View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_currency_picker, null);
-        RadioGroup rg = dialogView.findViewById(R.id.rg_currencies);
-
-        String currentCode = prefManager.getCurrencyCode();
-        if (currentCode.equalsIgnoreCase("INR")) {
-            rg.check(R.id.rb_curr_inr);
-        } else if (currentCode.equalsIgnoreCase("EUR")) {
-            rg.check(R.id.rb_curr_eur);
-        } else if (currentCode.equalsIgnoreCase("GBP")) {
-            rg.check(R.id.rb_curr_gbp);
-        } else if (currentCode.equalsIgnoreCase("JPY")) {
-            rg.check(R.id.rb_curr_jpy);
-        } else if (currentCode.equalsIgnoreCase("CAD")) {
-            rg.check(R.id.rb_curr_cad);
-        } else if (currentCode.equalsIgnoreCase("AUD")) {
-            rg.check(R.id.rb_curr_aud);
-        } else {
-            rg.check(R.id.rb_curr_usd);
-        }
-
+    private void confirmSignOut() {
         new MaterialAlertDialogBuilder(requireContext())
-                .setView(dialogView)
-                .setPositiveButton(R.string.dialog_confirm, (dialog, which) -> {
-                    int selectedId = rg.getCheckedRadioButtonId();
-                    String code = "USD";
-                    String symbol = "$";
-
-                    if (selectedId == R.id.rb_curr_inr) {
-                        code = "INR";
-                        symbol = "₹";
-                    } else if (selectedId == R.id.rb_curr_eur) {
-                        code = "EUR";
-                        symbol = "€";
-                    } else if (selectedId == R.id.rb_curr_gbp) {
-                        code = "GBP";
-                        symbol = "£";
-                    } else if (selectedId == R.id.rb_curr_jpy) {
-                        code = "JPY";
-                        symbol = "¥";
-                    } else if (selectedId == R.id.rb_curr_cad) {
-                        code = "CAD";
-                        symbol = "CA$";
-                    } else if (selectedId == R.id.rb_curr_aud) {
-                        code = "AUD";
-                        symbol = "AU$";
-                    }
-
-                    prefManager.setCurrency(code, symbol);
-                    displayCurrentSettings();
-                    if (viewModel != null) viewModel.refreshDashboardData();
-                    Toast.makeText(requireContext(), "Currency updated to " + code, Toast.LENGTH_SHORT).show();
+                .setTitle(R.string.sign_out)
+                .setMessage(R.string.confirm_sign_out_message)
+                .setPositiveButton(R.string.sign_out, (dialog, which) -> {
+                    FirebaseSyncManager.getInstance(requireContext()).signOut();
+                    ExpenseRepository.getInstance(requireContext()).clearLocalSessionOnLogout(() -> {
+                        if (!isAdded()) return;
+                        Intent intent = new Intent(requireContext(), LoginActivity.class);
+                        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                        startActivity(intent);
+                        requireActivity().finish();
+                    });
                 })
                 .setNegativeButton(R.string.dialog_cancel, null)
                 .show();
     }
 
-    private void showBudgetDialog() {
+    private void showCurrencyPickerDialog() {
+        List<CurrencyHelper.CurrencyItem> currencies = CurrencyHelper.getSupportedCurrencies();
+        String[] items = new String[currencies.size()];
+        int selectedIndex = 0;
+        String currentCode = prefManager.getCurrencyCode();
+
+        for (int i = 0; i < currencies.size(); i++) {
+            items[i] = currencies.get(i).getDisplayName();
+            if (currencies.get(i).getCode().equalsIgnoreCase(currentCode)) {
+                selectedIndex = i;
+            }
+        }
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.select_currency)
+                .setSingleChoiceItems(items, selectedIndex, (dialog, which) -> {
+                    CurrencyHelper.CurrencyItem item = currencies.get(which);
+                    prefManager.setCurrency(item.getCode(), item.getSymbol());
+                    displayCurrentSettings();
+                    viewModel.refreshDashboardData();
+                    dialog.dismiss();
+                    Toast.makeText(requireContext(), "Currency updated to " + item.getDisplayName(), Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    private void showSetBudgetDialog() {
         View dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_set_budget, null);
         EditText etAmount = dialogView.findViewById(R.id.et_dialog_budget_amount);
-
-        double currentBudget = prefManager.getMonthlyBudget();
-        etAmount.setText(String.valueOf(currentBudget));
+        etAmount.setText(String.valueOf(prefManager.getMonthlyBudget()));
         etAmount.selectAll();
 
         new MaterialAlertDialogBuilder(requireContext())
@@ -187,17 +260,18 @@ public class SettingsFragment extends Fragment {
                 .setPositiveButton(R.string.dialog_confirm, (dialog, which) -> {
                     String input = etAmount.getText().toString().trim();
                     try {
-                        double budget = Double.parseDouble(input);
-                        if (budget > 0) {
-                            prefManager.setMonthlyBudget(budget);
+                        double newBudget = Double.parseDouble(input);
+                        if (newBudget >= 0) {
+                            prefManager.setMonthlyBudget(newBudget);
+                            FirebaseSyncManager.getInstance(requireContext()).updateMonthlyBudgetInCloud(newBudget);
                             displayCurrentSettings();
-                            if (viewModel != null) viewModel.refreshDashboardData();
-                            Toast.makeText(requireContext(), "Monthly budget set to " + CurrencyHelper.formatAmount(requireContext(), budget), Toast.LENGTH_SHORT).show();
+                            viewModel.refreshDashboardData();
+                            Toast.makeText(requireContext(), "Monthly budget updated", Toast.LENGTH_SHORT).show();
                         } else {
-                            Toast.makeText(requireContext(), "Budget must be greater than zero", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(requireContext(), "Budget must be non-negative", Toast.LENGTH_SHORT).show();
                         }
                     } catch (NumberFormatException e) {
-                        Toast.makeText(requireContext(), "Invalid budget amount", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(requireContext(), "Invalid amount", Toast.LENGTH_SHORT).show();
                     }
                 })
                 .setNegativeButton(R.string.dialog_cancel, null)
@@ -206,11 +280,11 @@ public class SettingsFragment extends Fragment {
 
     private void showDarkModeDialog() {
         String[] options = new String[]{"System Default", "Light Mode", "Dark Mode"};
-        int current = prefManager.getDarkMode();
+        int currentMode = prefManager.getDarkMode();
 
         new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.pref_dark_mode)
-                .setSingleChoiceItems(options, current, (dialog, which) -> {
+                .setSingleChoiceItems(options, currentMode, (dialog, which) -> {
                     prefManager.setDarkMode(which);
                     if (which == PreferenceManager.MODE_LIGHT) {
                         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
@@ -226,44 +300,68 @@ public class SettingsFragment extends Fragment {
                 .show();
     }
 
-    private void exportExpensesCsv() {
-        viewModel.getAllExpenses().observe(getViewLifecycleOwner(), expenses -> {
-            if (expenses == null || expenses.isEmpty()) {
-                Toast.makeText(requireContext(), "No transactions to export", Toast.LENGTH_SHORT).show();
-                return;
-            }
+    private void handleExportCsv() {
+        List<Expense> expenses = viewModel.getAllExpenses().getValue();
+        if (expenses == null || expenses.isEmpty()) {
+            Toast.makeText(requireContext(), "No transactions to export", Toast.LENGTH_SHORT).show();
+            return;
+        }
 
+        try {
+            File csvFile = CsvExportHelper.generateCsvFile(requireContext(), expenses);
+            startActivity(CsvExportHelper.createShareCsvIntent(requireContext(), csvFile));
+        } catch (Exception e) {
+            Toast.makeText(requireContext(), "Export failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void handleExportPdf() {
+        long now = System.currentTimeMillis();
+        long monthStart = now - (30L * 24 * 60 * 60 * 1000);
+        viewModel.getAnalyticsData(monthStart, now, analytics -> {
+            List<Expense> expenses = viewModel.getAllExpenses().getValue();
             try {
-                File file = CsvExportHelper.generateCsvFile(requireContext(), expenses);
-                Intent shareIntent = CsvExportHelper.createShareCsvIntent(requireContext(), file);
-                startActivity(shareIntent);
+                File pdfFile = PdfReportHelper.generatePdfReport(requireContext(), analytics, expenses, "Last 30 Days");
+                startActivity(PdfReportHelper.createSharePdfIntent(requireContext(), pdfFile));
             } catch (Exception e) {
-                Toast.makeText(requireContext(), "Failed to export CSV: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                Toast.makeText(requireContext(), "PDF export failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
-        viewModel.loadAllExpenses();
     }
 
-    private void showBackupRestoreDialog() {
+    private void handleCsvImport(Uri uri) {
+        CsvImportHelper.ImportResult result = CsvImportHelper.parseCsv(requireContext(), uri);
+        if (result.validExpenses.isEmpty()) {
+            new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle("Import Failed")
+                    .setMessage("No valid transactions found in the selected file.\n" + String.join("\n", result.errors))
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
+
         new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.pref_backup_restore)
-                .setMessage("Smart Expense stores all financial records locally and securely in an offline SQLite database on your device.\n\nAll transactions can be exported at any time into CSV format for personal archiving, spreadsheet analysis, or device backup.")
-                .setPositiveButton("Export Data Now", (dialog, which) -> exportExpensesCsv())
-                .setNegativeButton(R.string.dialog_close, null)
+                .setTitle("Confirm CSV Import")
+                .setMessage("Found " + result.importedCount + " valid transactions (" + result.skippedCount + " skipped). Would you like to insert them into your ledger?")
+                .setPositiveButton("Import All", (dialog, which) -> {
+                    for (Expense exp : result.validExpenses) {
+                        viewModel.insertExpense(exp, null);
+                    }
+                    Toast.makeText(requireContext(), "Successfully imported " + result.importedCount + " transactions", Toast.LENGTH_LONG).show();
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
                 .show();
     }
 
-    private void showAboutDialog() {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.app_name)
-                .setMessage(getString(R.string.about_desc) + "\n\n" +
-                        "• Architecture: Clean Architecture + MVVM\n" +
-                        "• Language: 100% Java (No Kotlin)\n" +
-                        "• UI: Modern Material Design 3 + XML\n" +
-                        "• Storage: SQLite Database (Offline-First)\n" +
-                        "• Version: 1.0.0 (API 26 - 34)\n\n" +
-                        "Designed for speed, privacy, and seamless personal financial tracking.")
-                .setPositiveButton(R.string.dialog_close, null)
-                .show();
+    private void handleGoogleSheetsBackup() {
+        List<Expense> expenses = viewModel.getAllExpenses().getValue();
+        List<com.smartexpense.models.Income> incomes = viewModel.getAllIncomes().getValue();
+
+        try {
+            File file = GoogleSheetsBackupHelper.generateSheetsBackupFile(requireContext(), expenses, incomes);
+            startActivity(GoogleSheetsBackupHelper.createExportToSheetsIntent(requireContext(), file));
+        } catch (Exception e) {
+            Toast.makeText(requireContext(), "Sheets backup failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
     }
 }

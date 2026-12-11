@@ -1,0 +1,287 @@
+package com.smartexpense.activities;
+
+import android.app.DatePickerDialog;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.ViewModelProvider;
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
+import com.smartexpense.R;
+import com.smartexpense.models.Category;
+import com.smartexpense.models.Income;
+import com.smartexpense.models.PaymentMethod;
+import com.smartexpense.utils.AuthGuard;
+import com.smartexpense.utils.DateUtils;
+import com.smartexpense.utils.PreferenceManager;
+import com.smartexpense.viewmodels.ExpenseViewModel;
+import com.smartexpense.viewmodels.ExpenseViewModelFactory;
+import java.util.Calendar;
+import java.util.List;
+
+public class AddEditIncomeActivity extends AppCompatActivity {
+
+    public static final String EXTRA_INCOME_ID = "extra_income_id";
+
+    private ExpenseViewModel viewModel;
+    private PreferenceManager prefManager;
+
+    private MaterialToolbar toolbar;
+    private TextView tvCurrencyPrefix;
+    private EditText etAmount;
+    private TextInputLayout tilName;
+    private TextInputEditText etName;
+    private MaterialCardView cardSelectDate;
+    private TextView tvSelectedDate;
+    private ChipGroup chipGroupCategory;
+    private ChipGroup chipGroupPayment;
+    private TextInputEditText etNotes;
+    private MaterialButton btnSave;
+    private MaterialButton btnCancel;
+    private MaterialButton btnDelete;
+
+    private long selectedDateMillis;
+    private long editingIncomeId = -1;
+    private Income currentIncome = null;
+    private String selectedCategory = "Salary";
+    private String selectedPaymentMethod = "Bank Transfer";
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (!AuthGuard.requireAuthenticatedUser(this)) return;
+        setContentView(R.layout.activity_add_edit_income);
+
+        prefManager = new PreferenceManager(this);
+        viewModel = new ViewModelProvider(this, new ExpenseViewModelFactory(getApplication())).get(ExpenseViewModel.class);
+
+        selectedDateMillis = System.currentTimeMillis();
+
+        initViews();
+        setupToolbar();
+        setupDatePicker();
+        loadCategoriesAndPayments();
+        checkEditMode();
+    }
+
+    private void initViews() {
+        toolbar = findViewById(R.id.toolbar_add_income);
+        tvCurrencyPrefix = findViewById(R.id.tv_income_currency_prefix);
+        etAmount = findViewById(R.id.et_income_amount);
+        tilName = findViewById(R.id.til_income_name);
+        etName = findViewById(R.id.et_income_name);
+        cardSelectDate = findViewById(R.id.card_select_income_date);
+        tvSelectedDate = findViewById(R.id.tv_selected_income_date);
+        chipGroupCategory = findViewById(R.id.chip_group_income_category);
+        chipGroupPayment = findViewById(R.id.chip_group_income_payment);
+        etNotes = findViewById(R.id.et_income_notes);
+        btnSave = findViewById(R.id.btn_save_income);
+        btnCancel = findViewById(R.id.btn_cancel_income);
+        btnDelete = findViewById(R.id.btn_delete_income);
+
+        tvCurrencyPrefix.setText(prefManager.getCurrencySymbol());
+        tvSelectedDate.setText(DateUtils.formatDate(selectedDateMillis));
+
+        btnCancel.setOnClickListener(v -> finish());
+        btnSave.setOnClickListener(v -> validateAndSave());
+    }
+
+    private void setupToolbar() {
+        setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        }
+        toolbar.setNavigationOnClickListener(v -> finish());
+    }
+
+    private void setupDatePicker() {
+        cardSelectDate.setOnClickListener(v -> {
+            Calendar cal = Calendar.getInstance();
+            cal.setTimeInMillis(selectedDateMillis);
+
+            DatePickerDialog picker = new DatePickerDialog(
+                    this,
+                    (view, year, month, dayOfMonth) -> {
+                        Calendar chosen = Calendar.getInstance();
+                        chosen.set(year, month, dayOfMonth, 12, 0, 0);
+                        selectedDateMillis = chosen.getTimeInMillis();
+                        tvSelectedDate.setText(DateUtils.formatDate(selectedDateMillis));
+                    },
+                    cal.get(Calendar.YEAR),
+                    cal.get(Calendar.MONTH),
+                    cal.get(Calendar.DAY_OF_MONTH)
+            );
+            picker.show();
+        });
+    }
+
+    private void loadCategoriesAndPayments() {
+        viewModel.getCategories(Category.TYPE_INCOME, categories -> {
+            chipGroupCategory.removeAllViews();
+            if (categories != null && !categories.isEmpty()) {
+                for (int i = 0; i < categories.size(); i++) {
+                    Category cat = categories.get(i);
+                    Chip chip = new Chip(this);
+                    chip.setText(cat.getName());
+                    chip.setCheckable(true);
+                    chip.setId(i + 1);
+                    chipGroupCategory.addView(chip);
+                    if (selectedCategory.equals(cat.getName()) || (currentIncome == null && i == 0)) {
+                        chip.setChecked(true);
+                        selectedCategory = cat.getName();
+                    }
+                }
+            } else {
+                String[] defaults = new String[]{"Salary", "Freelance", "Business", "Interest", "Gift", "Refund", "Other Income"};
+                for (int i = 0; i < defaults.length; i++) {
+                    Chip chip = new Chip(this);
+                    chip.setText(defaults[i]);
+                    chip.setCheckable(true);
+                    chip.setId(i + 1);
+                    chipGroupCategory.addView(chip);
+                    if (i == 0) chip.setChecked(true);
+                }
+            }
+        });
+
+        chipGroupCategory.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            if (!checkedIds.isEmpty()) {
+                Chip chip = findViewById(checkedIds.get(0));
+                if (chip != null) {
+                    selectedCategory = chip.getText().toString();
+                }
+            }
+        });
+
+        viewModel.getPaymentMethods(methods -> {
+            chipGroupPayment.removeAllViews();
+            if (methods != null && !methods.isEmpty()) {
+                for (int i = 0; i < methods.size(); i++) {
+                    PaymentMethod pm = methods.get(i);
+                    Chip chip = new Chip(this);
+                    chip.setText(pm.getName());
+                    chip.setCheckable(true);
+                    chip.setId(i + 100);
+                    chipGroupPayment.addView(chip);
+                    if (selectedPaymentMethod.equals(pm.getName()) || (currentIncome == null && i == 0)) {
+                        chip.setChecked(true);
+                        selectedPaymentMethod = pm.getName();
+                    }
+                }
+            }
+        });
+
+        chipGroupPayment.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            if (!checkedIds.isEmpty()) {
+                Chip chip = findViewById(checkedIds.get(0));
+                if (chip != null) {
+                    selectedPaymentMethod = chip.getText().toString();
+                }
+            }
+        });
+    }
+
+    private void checkEditMode() {
+        if (getIntent() != null && getIntent().hasExtra(EXTRA_INCOME_ID)) {
+            editingIncomeId = getIntent().getLongExtra(EXTRA_INCOME_ID, -1);
+            if (editingIncomeId != -1) {
+                toolbar.setTitle(R.string.edit_income_title);
+                btnSave.setText(R.string.action_update);
+                btnDelete.setVisibility(View.VISIBLE);
+                btnDelete.setOnClickListener(v -> confirmDelete());
+
+                viewModel.getIncomeById(editingIncomeId, income -> {
+                    if (income != null) {
+                        currentIncome = income;
+                        etName.setText(income.getName());
+                        etAmount.setText(String.valueOf(income.getAmount()));
+                        if (income.getNotes() != null) {
+                            etNotes.setText(income.getNotes());
+                        }
+                        selectedDateMillis = income.getDate();
+                        tvSelectedDate.setText(DateUtils.formatDate(selectedDateMillis));
+                        selectedCategory = income.getCategory();
+                        selectedPaymentMethod = income.getPaymentMethod();
+                    }
+                });
+            }
+        }
+    }
+
+    private void validateAndSave() {
+        String name = etName.getText() != null ? etName.getText().toString().trim() : "";
+        String amountStr = etAmount.getText().toString().trim();
+        String notes = etNotes.getText() != null ? etNotes.getText().toString().trim() : "";
+
+        if (name.isEmpty()) {
+            tilName.setError(getString(R.string.error_name_empty));
+            etName.requestFocus();
+            return;
+        }
+        tilName.setError(null);
+
+        if (amountStr.isEmpty()) {
+            etAmount.setError(getString(R.string.error_amount_invalid));
+            etAmount.requestFocus();
+            return;
+        }
+
+        double amount;
+        try {
+            amount = Double.parseDouble(amountStr);
+            if (amount <= 0) {
+                etAmount.setError(getString(R.string.error_amount_invalid));
+                etAmount.requestFocus();
+                return;
+            }
+        } catch (NumberFormatException e) {
+            etAmount.setError(getString(R.string.error_amount_invalid));
+            return;
+        }
+
+        btnSave.setEnabled(false);
+
+        if (editingIncomeId != -1 && currentIncome != null) {
+            currentIncome.setName(name);
+            currentIncome.setAmount(amount);
+            currentIncome.setCategory(selectedCategory);
+            currentIncome.setPaymentMethod(selectedPaymentMethod);
+            currentIncome.setDate(selectedDateMillis);
+            currentIncome.setNotes(notes);
+
+            viewModel.updateIncome(currentIncome, rows -> {
+                Toast.makeText(this, R.string.msg_income_updated, Toast.LENGTH_SHORT).show();
+                finish();
+            });
+        } else {
+            Income income = new Income(name, amount, selectedCategory, selectedPaymentMethod, selectedDateMillis, notes);
+            viewModel.insertIncome(income, id -> {
+                Toast.makeText(this, R.string.msg_income_saved, Toast.LENGTH_SHORT).show();
+                finish();
+            });
+        }
+    }
+
+    private void confirmDelete() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Delete Income")
+                .setMessage("Are you sure you want to delete this income entry?")
+                .setPositiveButton(R.string.action_delete, (dialog, which) -> {
+                    viewModel.deleteIncome(editingIncomeId, rows -> {
+                        Toast.makeText(this, R.string.msg_income_deleted, Toast.LENGTH_SHORT).show();
+                        finish();
+                    });
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "smart-expense-firebase-admin",
+  "version": "1.0.0",
+  "description": "Trusted server-side Firebase Admin scripts for Smart Expense custom claims and user account status management",
+  "private": true,
+  "scripts": {
+    "set-admin": "node set-admin-claim.js",
+    "start": "node admin-backend-server.js"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^4.19.2",
+    "firebase-admin": "^14.6.0",
+    "nodemailer": "^10.6.6"
+  },
+  "allowScripts": {
+    "@firebase/util@1.15.4": true,
+    "protobufjs@7.6.6": true
+  }
+}
