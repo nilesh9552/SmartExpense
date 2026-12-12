@@ -36,7 +36,6 @@ public class LoginActivity extends AppCompatActivity {
     private MaterialButton btnSignIn;
     private MaterialButton btnCreateAccount;
     private LinearLayout btnAdminLogin;
-    private TextView btnConfigureServer;
     private ProgressBar pbLoading;
 
     @Override
@@ -46,30 +45,21 @@ public class LoginActivity extends AppCompatActivity {
         syncManager = FirebaseSyncManager.getInstance(this);
         prefManager = new PreferenceManager(this);
 
-        // Maintain active session ONLY if already authenticated AND OTP-verified for this UID
+        // Skip login screen completely when an Admin or OTP-verified User session is already active
         String currentUid = syncManager.getCurrentUserId();
+        if (syncManager.isUserSignedIn() && prefManager.isAdminSessionForUser(currentUid)) {
+            Intent intent = new Intent(this, AdminDashboardActivity.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(intent);
+            finish();
+            return;
+        }
         if (syncManager.isUserSignedIn() && prefManager.isOtpVerifiedForUser(currentUid)) {
-            setContentView(R.layout.activity_login);
-            initViews();
-            requestUpdateNotificationPermission();
-            setLoading(true);
-            syncManager.fetchAndApplyUserProfile(syncManager.getCurrentUser(), new FirebaseSyncManager.AuthCallback() {
-                @Override
-                public void onSuccess(UserProfile profile) {
-                    proceedToDashboard();
-                }
-
-                @Override
-                public void onError(String message) {
-                    setLoading(false);
-                    Toast.makeText(LoginActivity.this, message, Toast.LENGTH_LONG).show();
-                }
-            });
+            proceedToDashboard();
             return;
         } else if (syncManager.isUserSignedIn()) {
             // Clear partial unverified login session
             syncManager.signOut();
-            prefManager.clearUserSession();
         }
 
         setContentView(R.layout.activity_login);
@@ -102,14 +92,12 @@ public class LoginActivity extends AppCompatActivity {
         btnSignIn = findViewById(R.id.btn_login_submit);
         btnCreateAccount = findViewById(R.id.btn_go_to_register);
         btnAdminLogin = findViewById(R.id.btn_open_admin_login);
-        btnConfigureServer = findViewById(R.id.btn_configure_backend_url);
         pbLoading = findViewById(R.id.pb_login_loading);
 
         btnSignIn.setOnClickListener(v -> attemptLogin());
         btnForgotPassword.setOnClickListener(v -> openForgotPasswordOtp());
         btnCreateAccount.setOnClickListener(v -> startActivity(new Intent(this, RegisterActivity.class)));
         btnAdminLogin.setOnClickListener(v -> startActivity(new Intent(this, AdminLoginActivity.class)));
-        btnConfigureServer.setOnClickListener(v -> showBackendUrlDialog());
     }
 
     private void attemptLogin() {
@@ -202,30 +190,6 @@ public class LoginActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
-    private void showBackendUrlDialog() {
-        TextInputLayout til = new TextInputLayout(this);
-        til.setHint("Backend Server URL");
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
-        til.setPadding(pad, pad / 2, pad, 0);
-
-        TextInputEditText et = new TextInputEditText(this);
-        et.setHint(PreferenceManager.DEFAULT_BACKEND_URL);
-        et.setText(prefManager.getEffectiveBackendUrl());
-        til.addView(et);
-
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("OTP & Admin Backend URL")
-                .setMessage("Enter your deployed SmartExpense backend URL. Use the Cloud Run HTTPS URL.")
-                .setView(til)
-                .setPositiveButton(R.string.dialog_confirm, (d, w) -> {
-                    String url = et.getText() != null ? et.getText().toString().trim() : "";
-                    prefManager.setAdminBackendUrl(url);
-                    Toast.makeText(this, "Server URL updated", Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton(R.string.dialog_cancel, null)
-                .show();
-    }
-
     private void showFirebaseNotConfiguredDialog() {
         new MaterialAlertDialogBuilder(this)
                 .setTitle("Firebase Configuration Required")
@@ -240,6 +204,5 @@ public class LoginActivity extends AppCompatActivity {
         btnCreateAccount.setEnabled(!loading);
         btnForgotPassword.setEnabled(!loading);
         btnAdminLogin.setEnabled(!loading);
-        btnConfigureServer.setEnabled(!loading);
     }
 }

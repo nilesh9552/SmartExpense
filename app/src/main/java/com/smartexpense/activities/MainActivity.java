@@ -18,6 +18,7 @@ import com.smartexpense.fragments.AnalyticsFragment;
 import com.smartexpense.fragments.DashboardFragment;
 import com.smartexpense.fragments.HistoryFragment;
 import com.smartexpense.fragments.SettingsFragment;
+import com.smartexpense.models.UserProfile;
 import com.smartexpense.repositories.ExpenseRepository;
 import com.smartexpense.sync.FirebaseSyncManager;
 import com.smartexpense.utils.AuthGuard;
@@ -50,8 +51,24 @@ public class MainActivity extends AppCompatActivity {
         setupNavigation(savedInstanceState);
         checkNotificationPermission();
 
-        // Trigger delta cloud sync when online
-        FirebaseSyncManager.getInstance(this).syncPendingOperations(() -> runOnUiThread(() ->
+        // Refresh profile quietly and trigger delta cloud sync when online
+        FirebaseSyncManager syncManager = FirebaseSyncManager.getInstance(this);
+        syncManager.fetchAndApplyUserProfile(syncManager.getCurrentUser(), new FirebaseSyncManager.AuthCallback() {
+            @Override
+            public void onSuccess(UserProfile profile) {
+                if (!isFinishing() && !isDestroyed()) {
+                    ExpenseRepository.getInstance(MainActivity.this).onUserSessionChanged();
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!isFinishing() && !isDestroyed() && !syncManager.isUserSignedIn()) {
+                    AuthGuard.requireAuthenticatedUser(MainActivity.this);
+                }
+            }
+        });
+        syncManager.syncPendingOperations(() -> runOnUiThread(() ->
                 ExpenseRepository.getInstance(this).onUserSessionChanged()
         ));
     }

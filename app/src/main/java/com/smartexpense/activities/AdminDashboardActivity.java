@@ -15,16 +15,14 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.textfield.TextInputLayout;
 import com.smartexpense.R;
 import com.smartexpense.adapters.AdminUserAdapter;
 import com.smartexpense.models.AdminDashboardMetrics;
 import com.smartexpense.models.UserProfile;
 import com.smartexpense.sync.FirebaseSyncManager;
+import com.smartexpense.utils.BackendUrlDialog;
 import com.smartexpense.utils.CurrencyHelper;
-import com.smartexpense.utils.PreferenceManager;
+import com.smartexpense.utils.UpdateManager;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,7 +33,6 @@ import java.util.List;
 public class AdminDashboardActivity extends AppCompatActivity implements AdminUserAdapter.OnUserClickListener {
 
     private FirebaseSyncManager syncManager;
-    private PreferenceManager prefManager;
     private AdminUserAdapter adapter;
 
     private TextView tvTotalUsers;
@@ -61,7 +58,6 @@ public class AdminDashboardActivity extends AppCompatActivity implements AdminUs
         setContentView(R.layout.activity_admin_dashboard);
 
         syncManager = FirebaseSyncManager.getInstance(this);
-        prefManager = new PreferenceManager(this);
 
         initViews();
         setupRecyclerView();
@@ -76,6 +72,9 @@ public class AdminDashboardActivity extends AppCompatActivity implements AdminUs
             syncManager.verifyAdminCustomClaim(false, (isAdmin, msg) -> {
                 if (!isAdmin) {
                     handleUnauthorized(msg);
+                } else {
+                    UpdateManager.resumePendingInstall(this);
+                    UpdateManager.checkInBackground(this);
                 }
             });
         }
@@ -98,7 +97,7 @@ public class AdminDashboardActivity extends AppCompatActivity implements AdminUs
         tvEmptyMsg = findViewById(R.id.tv_admin_empty_msg);
 
         btnRefresh.setOnClickListener(v -> verifyAdminAndLoad());
-        btnBackendConfig.setOnClickListener(v -> showBackendUrlDialog());
+        btnBackendConfig.setOnClickListener(v -> BackendUrlDialog.show(this));
         btnSignOut.setOnClickListener(v -> signOutAdmin());
     }
 
@@ -183,30 +182,6 @@ public class AdminDashboardActivity extends AppCompatActivity implements AdminUs
             rvUsers.setVisibility(View.VISIBLE);
             layoutEmpty.setVisibility(View.GONE);
         }
-    }
-
-    private void showBackendUrlDialog() {
-        TextInputLayout til = new TextInputLayout(this);
-        til.setHint("Admin Backend URL (optional)");
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
-        til.setPadding(pad, pad / 2, pad, 0);
-
-        TextInputEditText et = new TextInputEditText(this);
-        et.setHint("http://10.0.2.2:3000");
-        et.setText(prefManager.getAdminBackendUrl());
-        til.addView(et);
-
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Trusted Admin Backend")
-                .setMessage("Enter the URL of your firebase-admin backend server (admin-backend-server.js) to enable Firebase Auth-level user disabling.")
-                .setView(til)
-                .setPositiveButton(R.string.dialog_confirm, (d, w) -> {
-                    String url = et.getText() != null ? et.getText().toString().trim() : "";
-                    prefManager.setAdminBackendUrl(url);
-                    Toast.makeText(this, url.isEmpty() ? "Backend URL cleared" : "Backend URL saved", Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton(R.string.dialog_cancel, null)
-                .show();
     }
 
     private void handleUnauthorized(String message) {

@@ -230,7 +230,6 @@
 
     <!-- Admin Portal -->
     <string name="admin_portal_link">Admin Portal</string>
-    <string name="server_url_link">Server URL</string>
 
     <!-- Email OTP Verification -->
     <string name="otp_verification_title">Email Verification</string>
@@ -267,6 +266,5 @@
     <string name="action_enable_account">Enable Account</string>
 
     <!-- Attribution -->
-    <string name="login_test_message">This is for test</string>
     <string name="developer_credit">This application is made by Nilesh Jagtap</string>
 </resources>

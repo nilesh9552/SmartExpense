@@ -13,6 +13,7 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.smartexpense.R;
 import com.smartexpense.sync.FirebaseSyncManager;
+import com.smartexpense.utils.BackendUrlDialog;
 import com.smartexpense.utils.ValidationUtils;
 
 /**
@@ -29,6 +30,7 @@ public class AdminLoginActivity extends AppCompatActivity {
     private TextInputLayout tilPassword;
     private TextInputEditText etPassword;
     private MaterialButton btnSignIn;
+    private MaterialButton btnBackendUrl;
     private ProgressBar pbLoading;
 
     @Override
@@ -49,9 +51,11 @@ public class AdminLoginActivity extends AppCompatActivity {
         tilPassword = findViewById(R.id.til_admin_password);
         etPassword = findViewById(R.id.et_admin_password);
         btnSignIn = findViewById(R.id.btn_admin_sign_in);
+        btnBackendUrl = findViewById(R.id.btn_admin_backend_url);
         pbLoading = findViewById(R.id.pb_admin_login_loading);
 
         btnSignIn.setOnClickListener(v -> attemptAdminLogin());
+        btnBackendUrl.setOnClickListener(v -> BackendUrlDialog.show(this));
     }
 
     private void setupToolbar() {
@@ -112,5 +116,6 @@ public class AdminLoginActivity extends AppCompatActivity {
     private void setLoading(boolean loading) {
         pbLoading.setVisibility(loading ? View.VISIBLE : View.GONE);
         btnSignIn.setEnabled(!loading);
+        btnBackendUrl.setEnabled(!loading);
     }
 }

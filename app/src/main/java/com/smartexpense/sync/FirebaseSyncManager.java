@@ -416,6 +416,7 @@ public class FirebaseSyncManager {
                 FirebaseAuth.getInstance().signOut();
             } catch (Exception ignored) {}
         }
+        new PreferenceManager(context).clearUserSession();
     }
 
     // ==================== EMAIL OTP VERIFICATION FLOWS ====================
@@ -620,6 +621,12 @@ public class FirebaseSyncManager {
                     verifyAdminCustomClaim(true, (isAdmin, message) -> {
                         if (!isAdmin) {
                             auth.signOut();
+                            new PreferenceManager(context).clearUserSession();
+                        } else {
+                            FirebaseUser current = auth.getCurrentUser();
+                            if (current != null) {
+                                new PreferenceManager(context).setAdminSessionUid(current.getUid());
+                            }
                         }
                         callback.onResult(isAdmin, message);
                     });

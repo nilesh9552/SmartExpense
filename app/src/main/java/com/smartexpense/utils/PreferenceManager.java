@@ -23,6 +23,7 @@ public class PreferenceManager {
     private static final String KEY_USER_OCCUPATION = "key_user_occupation";
     private static final String KEY_ADMIN_BACKEND_URL = "key_admin_backend_url";
     private static final String KEY_OTP_VERIFIED_UID = "key_otp_verified_uid";
+    private static final String KEY_ADMIN_SESSION_UID = "key_admin_session_uid";
 
     public static final String DEFAULT_BACKEND_URL = "https://smart-expense-backend-1085680823356.asia-south1.run.app";
 
@@ -93,13 +94,14 @@ public class PreferenceManager {
         preferences.edit()
                 .remove(KEY_ACTIVE_UID)
                 .remove(KEY_OTP_VERIFIED_UID)
+                .remove(KEY_ADMIN_SESSION_UID)
                 .remove(KEY_USER_FULL_NAME)
                 .remove(KEY_USER_EMAIL)
                 .remove(KEY_USER_MOBILE)
                 .remove(KEY_USER_OCCUPATION)
                 .remove(KEY_MONTHLY_INCOME)
                 .putLong(KEY_MONTHLY_BUDGET, Double.doubleToLongBits(25000.0))
-                .apply();
+                .commit();
     }
 
     public String getOtpVerifiedUid() {
@@ -107,11 +109,23 @@ public class PreferenceManager {
     }
 
     public void setOtpVerifiedUid(String uid) {
-        preferences.edit().putString(KEY_OTP_VERIFIED_UID, uid != null ? uid : "").apply();
+        preferences.edit().putString(KEY_OTP_VERIFIED_UID, uid != null ? uid : "").commit();
     }
 
     public boolean isOtpVerifiedForUser(String uid) {
         return uid != null && !uid.isEmpty() && uid.equals(getOtpVerifiedUid());
+    }
+
+    public String getAdminSessionUid() {
+        return preferences.getString(KEY_ADMIN_SESSION_UID, "");
+    }
+
+    public void setAdminSessionUid(String uid) {
+        preferences.edit().putString(KEY_ADMIN_SESSION_UID, uid != null ? uid : "").commit();
+    }
+
+    public boolean isAdminSessionForUser(String uid) {
+        return uid != null && !uid.isEmpty() && uid.equals(getAdminSessionUid());
     }
 
     public String getAdminBackendUrl() {
