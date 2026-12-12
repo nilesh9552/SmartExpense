@@ -267,5 +267,6 @@
     <string name="action_enable_account">Enable Account</string>
 
     <!-- Attribution -->
+    <string name="login_test_message">This is for test</string>
     <string name="developer_credit">This application is made by Nilesh Jagtap</string>
 </resources>
