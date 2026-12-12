@@ -89,8 +89,17 @@ public final class UpdateManager {
             apk.delete();
             return;
         }
-        if (apk.isFile() && Build.VERSION.SDK_INT >= 26 && activity.getPackageManager().canRequestPackageInstalls()) {
+        if (apk.isFile() && canRequestPackageInstalls(activity)) {
             openInstaller(activity, apk);
+        }
+    }
+
+    private static boolean canRequestPackageInstalls(Context context) {
+        if (Build.VERSION.SDK_INT < 26) return true;
+        try {
+            return context.getPackageManager().canRequestPackageInstalls();
+        } catch (SecurityException e) {
+            return false;
         }
     }
 
@@ -125,7 +134,11 @@ public final class UpdateManager {
                 activity.runOnUiThread(() -> openInstaller(activity, apk));
             } catch (Exception e) {
                 apk.delete();
-                activity.runOnUiThread(() -> new AlertDialog.Builder(activity).setMessage(R.string.update_failed).setPositiveButton(R.string.dialog_close, null).show());
+                activity.runOnUiThread(() -> {
+                    if (!activity.isFinishing() && !activity.isDestroyed()) {
+                        new AlertDialog.Builder(activity).setMessage(R.string.update_failed).setPositiveButton(R.string.dialog_close, null).show();
+                    }
+                });
             }
         });
     }
@@ -142,7 +155,8 @@ public final class UpdateManager {
     }
 
     private static void openInstaller(Activity activity, File apk) {
-        if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
+        if (activity.isFinishing() || activity.isDestroyed()) return;
+        if (!canRequestPackageInstalls(activity)) {
             new AlertDialog.Builder(activity).setMessage(R.string.update_allow_install)
                     .setPositiveButton(R.string.update_open_settings, (dialog, which) -> activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.parse("package:" + activity.getPackageName())))).setNegativeButton(R.string.update_later, null).show();
