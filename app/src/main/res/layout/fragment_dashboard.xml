@@ -349,7 +349,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:fontFamily="sans-serif-medium"
-                            android:text="+ Expense"
+                            android:text="- Expense"
                             android:textColor="@color/text_primary"
                             android:textSize="13sp" />
                     </LinearLayout>

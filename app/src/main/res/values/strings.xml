@@ -160,6 +160,9 @@
     <string name="add_income_title">Record Income</string>
     <string name="edit_income_title">Edit Income</string>
     <string name="income_name">Income Name</string>
+    <string name="action_save_income">Save Income</string>
+    <string name="action_update_income">Update Income</string>
+    <string name="error_income_name_empty">Income name cannot be empty</string>
     <string name="total_income">Total Income</string>
     <string name="net_balance">Net Balance</string>
     <string name="msg_income_saved">Income recorded successfully</string>

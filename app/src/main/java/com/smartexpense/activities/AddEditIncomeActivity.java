@@ -227,7 +227,7 @@ public class AddEditIncomeActivity extends AppCompatActivity {
             editingIncomeId = getIntent().getLongExtra(EXTRA_INCOME_ID, -1);
             if (editingIncomeId != -1) {
                 toolbar.setTitle(R.string.edit_income_title);
-                btnSave.setText(R.string.action_update);
+                btnSave.setText(R.string.action_update_income);
                 btnDelete.setVisibility(View.VISIBLE);
                 btnDelete.setOnClickListener(v -> confirmDelete());
 
@@ -257,7 +257,7 @@ public class AddEditIncomeActivity extends AppCompatActivity {
         String notes = etNotes.getText() != null ? etNotes.getText().toString().trim() : "";
 
         if (name.isEmpty()) {
-            tilName.setError(getString(R.string.error_name_empty));
+            tilName.setError(getString(R.string.error_income_name_empty));
             etName.requestFocus();
             return;
         }
