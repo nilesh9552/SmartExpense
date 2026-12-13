@@ -14,31 +14,47 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.smartexpense.R;
 import com.smartexpense.activities.AddEditExpenseActivity;
-import com.smartexpense.adapters.ExpenseAdapter;
+import com.smartexpense.activities.AddEditIncomeActivity;
+import com.smartexpense.adapters.HistoryAdapter;
+import com.smartexpense.models.Category;
 import com.smartexpense.models.Expense;
+import com.smartexpense.models.HistoryItem;
+import com.smartexpense.models.Income;
 import com.smartexpense.utils.CurrencyHelper;
 import com.smartexpense.utils.DateUtils;
 import com.smartexpense.viewmodels.ExpenseViewModel;
 import com.smartexpense.viewmodels.ExpenseViewModelFactory;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
-public class HistoryFragment extends Fragment implements ExpenseAdapter.OnExpenseClickListener {
+public class HistoryFragment extends Fragment implements HistoryAdapter.OnHistoryItemClickListener {
+
+    private static final String TYPE_ALL = "ALL";
+    private static final String TYPE_EXPENSE = "EXPENSE";
+    private static final String TYPE_INCOME = "INCOME";
 
     private ExpenseViewModel viewModel;
-    private ExpenseAdapter expenseAdapter;
+    private HistoryAdapter historyAdapter;
 
+    private MaterialButton btnAddIncome;
     private EditText etSearch;
     private ImageView btnClearSearch;
+    private ChipGroup chipGroupType;
     private ChipGroup chipGroupCategories;
     private ChipGroup chipGroupDates;
     private TextView tvFilteredTotal;
@@ -46,6 +62,7 @@ public class HistoryFragment extends Fragment implements ExpenseAdapter.OnExpens
     private RecyclerView rvHistoryExpenses;
     private LinearLayout layoutEmptyHistory;
 
+    private String selectedType = TYPE_ALL;
     private String currentSearch = "";
     private String selectedCategory = "All";
     private long startDate = 0;
@@ -68,25 +85,31 @@ public class HistoryFragment extends Fragment implements ExpenseAdapter.OnExpens
         setupFilters();
         setupRecyclerView();
         observeViewModel();
-
+        refreshCategoryChips();
         applyFilter();
     }
 
     @Override
     public void onResume() {
         super.onResume();
+        refreshCategoryChips();
         applyFilter();
     }
 
     private void initViews(View view) {
+        btnAddIncome = view.findViewById(R.id.btn_history_add_income);
         etSearch = view.findViewById(R.id.et_search_expenses);
         btnClearSearch = view.findViewById(R.id.btn_clear_search);
+        chipGroupType = view.findViewById(R.id.chip_group_history_type);
         chipGroupCategories = view.findViewById(R.id.chip_group_categories);
         chipGroupDates = view.findViewById(R.id.chip_group_dates);
         tvFilteredTotal = view.findViewById(R.id.tv_filtered_total);
         tvFilteredCount = view.findViewById(R.id.tv_filtered_count);
         rvHistoryExpenses = view.findViewById(R.id.rv_history_expenses);
         layoutEmptyHistory = view.findViewById(R.id.layout_empty_history);
+
+        btnAddIncome.setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), AddEditIncomeActivity.class)));
     }
 
     private void setupSearch() {
@@ -105,18 +128,33 @@ public class HistoryFragment extends Fragment implements ExpenseAdapter.OnExpens
             public void afterTextChanged(Editable s) {}
         });
 
-        btnClearSearch.setOnClickListener(v -> {
-            etSearch.setText("");
-        });
+        btnClearSearch.setOnClickListener(v -> etSearch.setText(""));
     }
 
     private void setupFilters() {
+        chipGroupType.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            String newType = TYPE_ALL;
+            if (!checkedIds.isEmpty()) {
+                int id = checkedIds.get(0);
+                if (id == R.id.chip_type_expenses) {
+                    newType = TYPE_EXPENSE;
+                } else if (id == R.id.chip_type_income) {
+                    newType = TYPE_INCOME;
+                }
+            }
+            if (!newType.equals(selectedType)) {
+                selectedType = newType;
+                selectedCategory = "All";
+                refreshCategoryChips();
+                applyFilter();
+            }
+        });
+
         chipGroupCategories.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
                 selectedCategory = "All";
             } else {
-                int id = checkedIds.get(0);
-                Chip chip = group.findViewById(id);
+                Chip chip = group.findViewById(checkedIds.get(0));
                 if (chip != null) {
                     selectedCategory = chip.getText().toString();
                 }
@@ -157,6 +195,72 @@ public class HistoryFragment extends Fragment implements ExpenseAdapter.OnExpens
         });
     }
 
+    private void refreshCategoryChips() {
+        if (viewModel == null || !isAdded()) return;
+        if (TYPE_EXPENSE.equals(selectedType)) {
+            viewModel.getCategories(Category.TYPE_EXPENSE, categories -> {
+                List<String> names = new ArrayList<>();
+                if (categories != null && !categories.isEmpty()) {
+                    for (Category c : categories) names.add(c.getName());
+                } else {
+                    names.addAll(Arrays.asList("Food", "Transport", "Shopping", "Bills", "Health", "Education", "Entertainment", "Other"));
+                }
+                populateCategoryChips(names);
+            });
+        } else if (TYPE_INCOME.equals(selectedType)) {
+            viewModel.getCategories(Category.TYPE_INCOME, categories -> {
+                List<String> names = new ArrayList<>();
+                if (categories != null && !categories.isEmpty()) {
+                    for (Category c : categories) names.add(c.getName());
+                } else {
+                    names.addAll(Arrays.asList("Salary", "Freelance", "Business", "Interest", "Gift", "Refund", "Other Income"));
+                }
+                populateCategoryChips(names);
+            });
+        } else {
+            viewModel.getCategories(Category.TYPE_EXPENSE, expenseCats ->
+                    viewModel.getCategories(Category.TYPE_INCOME, incomeCats -> {
+                        Set<String> merged = new LinkedHashSet<>();
+                        if (expenseCats != null && !expenseCats.isEmpty()) {
+                            for (Category c : expenseCats) merged.add(c.getName());
+                        } else {
+                            merged.addAll(Arrays.asList("Food", "Transport", "Shopping", "Bills", "Health", "Education", "Entertainment", "Other"));
+                        }
+                        if (incomeCats != null && !incomeCats.isEmpty()) {
+                            for (Category c : incomeCats) merged.add(c.getName());
+                        } else {
+                            merged.addAll(Arrays.asList("Salary", "Freelance", "Business", "Interest", "Gift", "Refund", "Other Income"));
+                        }
+                        populateCategoryChips(new ArrayList<>(merged));
+                    }));
+        }
+    }
+
+    private void populateCategoryChips(List<String> categoryNames) {
+        if (!isAdded() || chipGroupCategories == null) return;
+        chipGroupCategories.removeAllViews();
+
+        Chip allChip = (Chip) getLayoutInflater().inflate(
+                R.layout.item_filter_chip, chipGroupCategories, false);
+        allChip.setId(View.generateViewId());
+        allChip.setText(R.string.filter_all);
+        chipGroupCategories.addView(allChip);
+
+        Chip toCheck = allChip;
+        for (String name : categoryNames) {
+            if (name == null || name.trim().isEmpty()) continue;
+            Chip chip = (Chip) getLayoutInflater().inflate(
+                    R.layout.item_filter_chip, chipGroupCategories, false);
+            chip.setId(View.generateViewId());
+            chip.setText(name);
+            chipGroupCategories.addView(chip);
+            if (name.equalsIgnoreCase(selectedCategory)) {
+                toCheck = chip;
+            }
+        }
+        toCheck.setChecked(true);
+    }
+
     private void showDateRangePicker() {
         Calendar cal = Calendar.getInstance();
         DatePickerDialog startPicker = new DatePickerDialog(requireContext(), (view, year, month, dayOfMonth) -> {
@@ -164,7 +268,6 @@ public class HistoryFragment extends Fragment implements ExpenseAdapter.OnExpens
             startCal.set(year, month, dayOfMonth);
             long chosenStart = DateUtils.getStartOfDay(startCal.getTimeInMillis());
 
-            // Open end date picker
             DatePickerDialog endPicker = new DatePickerDialog(requireContext(), (v2, y2, m2, d2) -> {
                 Calendar endCal = Calendar.getInstance();
                 endCal.set(y2, m2, d2);
@@ -195,31 +298,47 @@ public class HistoryFragment extends Fragment implements ExpenseAdapter.OnExpens
     }
 
     private void setupRecyclerView() {
-        expenseAdapter = new ExpenseAdapter(requireContext(), this);
+        historyAdapter = new HistoryAdapter(requireContext(), this);
         rvHistoryExpenses.setLayoutManager(new LinearLayoutManager(requireContext()));
-        rvHistoryExpenses.setAdapter(expenseAdapter);
+        rvHistoryExpenses.setAdapter(historyAdapter);
     }
 
     private void observeViewModel() {
-        viewModel.getFilteredExpenses().observe(getViewLifecycleOwner(), expenses -> {
-            if (expenses != null && !expenses.isEmpty()) {
-                expenseAdapter.setExpenses(expenses);
+        viewModel.getFilteredHistoryItems().observe(getViewLifecycleOwner(), items -> {
+            if (items != null && !items.isEmpty()) {
+                historyAdapter.setItems(items);
                 rvHistoryExpenses.setVisibility(View.VISIBLE);
                 layoutEmptyHistory.setVisibility(View.GONE);
 
-                double total = 0.0;
-                for (Expense e : expenses) {
-                    total += e.getAmount();
+                double totalExpense = 0.0;
+                double totalIncome = 0.0;
+                for (HistoryItem item : items) {
+                    if (item.isIncome()) {
+                        totalIncome += item.getAmount();
+                    } else {
+                        totalExpense += item.getAmount();
+                    }
                 }
 
-                tvFilteredTotal.setText("Total: " + CurrencyHelper.formatAmount(requireContext(), total));
-                tvFilteredCount.setText(expenses.size() + (expenses.size() == 1 ? " transaction" : " transactions"));
+                if (TYPE_INCOME.equals(selectedType)) {
+                    tvFilteredTotal.setText("Income: +" + CurrencyHelper.formatAmount(requireContext(), totalIncome));
+                    tvFilteredTotal.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_good));
+                } else if (TYPE_EXPENSE.equals(selectedType)) {
+                    tvFilteredTotal.setText("Spent: " + CurrencyHelper.formatAmount(requireContext(), totalExpense));
+                    tvFilteredTotal.setTextColor(ContextCompat.getColor(requireContext(), R.color.primary));
+                } else {
+                    tvFilteredTotal.setText("+" + CurrencyHelper.formatAmount(requireContext(), totalIncome)
+                            + "  •  -" + CurrencyHelper.formatAmount(requireContext(), totalExpense));
+                    tvFilteredTotal.setTextColor(ContextCompat.getColor(requireContext(), R.color.primary));
+                }
+                tvFilteredCount.setText(items.size() + (items.size() == 1 ? " transaction" : " transactions"));
             } else {
-                expenseAdapter.setExpenses(null);
+                historyAdapter.setItems(null);
                 rvHistoryExpenses.setVisibility(View.GONE);
                 layoutEmptyHistory.setVisibility(View.VISIBLE);
 
                 tvFilteredTotal.setText("Total: " + CurrencyHelper.formatAmount(requireContext(), 0.0));
+                tvFilteredTotal.setTextColor(ContextCompat.getColor(requireContext(), R.color.primary));
                 tvFilteredCount.setText("0 transactions");
             }
         });
@@ -227,13 +346,8 @@ public class HistoryFragment extends Fragment implements ExpenseAdapter.OnExpens
 
     private void applyFilter() {
         if (viewModel != null) {
-            viewModel.filterExpenses(currentSearch, selectedCategory, startDate, endDate);
+            viewModel.filterHistory(selectedType, currentSearch, selectedCategory, startDate, endDate);
         }
-    }
-
-    @Override
-    public void onExpenseClick(Expense expense) {
-        onExpenseEdit(expense);
     }
 
     @Override
@@ -248,12 +362,32 @@ public class HistoryFragment extends Fragment implements ExpenseAdapter.OnExpens
         new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.dialog_delete_title)
                 .setMessage(getString(R.string.dialog_delete_message, expense.getName()))
-                .setPositiveButton(R.string.action_delete, (dialog, which) -> {
-                    viewModel.deleteExpense(expense.getId(), rows -> {
-                        applyFilter();
-                        viewModel.refreshDashboardData();
-                    });
-                })
+                .setPositiveButton(R.string.action_delete, (dialog, which) ->
+                        viewModel.deleteExpense(expense.getId(), rows -> {
+                            applyFilter();
+                            viewModel.refreshDashboardData();
+                        }))
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    @Override
+    public void onIncomeEdit(Income income) {
+        Intent intent = new Intent(requireContext(), AddEditIncomeActivity.class);
+        intent.putExtra(AddEditIncomeActivity.EXTRA_INCOME_ID, income.getId());
+        startActivity(intent);
+    }
+
+    @Override
+    public void onIncomeDelete(Income income) {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.dialog_delete_income_title)
+                .setMessage(getString(R.string.dialog_delete_income_message, income.getName()))
+                .setPositiveButton(R.string.action_delete, (dialog, which) ->
+                        viewModel.deleteIncome(income.getId(), rows -> {
+                            applyFilter();
+                            viewModel.refreshDashboardData();
+                        }))
                 .setNegativeButton(R.string.dialog_cancel, null)
                 .show();
     }

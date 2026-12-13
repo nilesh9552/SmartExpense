@@ -8,6 +8,7 @@ import com.smartexpense.models.Category;
 import com.smartexpense.models.CategoryBudget;
 import com.smartexpense.models.CategorySummary;
 import com.smartexpense.models.Expense;
+import com.smartexpense.models.HistoryItem;
 import com.smartexpense.models.Income;
 import com.smartexpense.models.PaymentMethod;
 import com.smartexpense.models.RecurringTransaction;
@@ -60,6 +61,10 @@ public class ExpenseViewModel extends AndroidViewModel {
         return repository.getFilteredExpensesLiveData();
     }
 
+    public LiveData<List<HistoryItem>> getFilteredHistoryItems() {
+        return repository.getFilteredHistoryItemsLiveData();
+    }
+
     public LiveData<List<CategoryBudget>> getCategoryBudgetsLiveData() {
         return repository.getCategoryBudgetsLiveData();
     }
@@ -109,6 +114,10 @@ public class ExpenseViewModel extends AndroidViewModel {
 
     public void filterExpenses(String query, String category, long startDate, long endDate) {
         repository.filterExpenses(query, category, startDate, endDate);
+    }
+
+    public void filterHistory(String typeFilter, String query, String category, long startDate, long endDate) {
+        repository.filterHistory(typeFilter, query, category, startDate, endDate);
     }
 
     public void getAnalyticsData(long startDate, long endDate, ExpenseRepository.RepositoryCallback<ExpenseRepository.AnalyticsResult> callback) {

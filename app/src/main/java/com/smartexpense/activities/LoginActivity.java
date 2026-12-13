@@ -45,7 +45,7 @@ public class LoginActivity extends AppCompatActivity {
         syncManager = FirebaseSyncManager.getInstance(this);
         prefManager = new PreferenceManager(this);
 
-        // Skip login screen completely when an Admin or OTP-verified User session is already active
+        // Skip login screen completely when an Admin or signed-in User session is already active
         String currentUid = syncManager.getCurrentUserId();
         if (syncManager.isUserSignedIn() && prefManager.isAdminSessionForUser(currentUid)) {
             Intent intent = new Intent(this, AdminDashboardActivity.class);
@@ -54,12 +54,12 @@ public class LoginActivity extends AppCompatActivity {
             finish();
             return;
         }
-        if (syncManager.isUserSignedIn() && prefManager.isOtpVerifiedForUser(currentUid)) {
+        if (syncManager.isUserSignedIn()) {
+            if (!prefManager.isOtpVerifiedForUser(currentUid)) {
+                prefManager.setOtpVerifiedUid(currentUid);
+            }
             proceedToDashboard();
             return;
-        } else if (syncManager.isUserSignedIn()) {
-            // Clear partial unverified login session
-            syncManager.signOut();
         }
 
         setContentView(R.layout.activity_login);
@@ -128,30 +128,16 @@ public class LoginActivity extends AppCompatActivity {
         syncManager.loginWithEmail(email, password, new FirebaseSyncManager.AuthCallback() {
             @Override
             public void onSuccess(UserProfile profile) {
-                // Credentials verified; now enforce Email OTP verification before dashboard entry.
-                syncManager.sendEmailOtp(email, FirebaseSyncManager.OTP_PURPOSE_LOGIN, new FirebaseSyncManager.SimpleCallback() {
-                    @Override
-                    public void onSuccess(String message) {
-                        setLoading(false);
-                        Toast.makeText(LoginActivity.this, message, Toast.LENGTH_SHORT).show();
-                        Intent otpIntent = new Intent(LoginActivity.this, OtpVerificationActivity.class);
-                        otpIntent.putExtra(OtpVerificationActivity.EXTRA_PURPOSE, FirebaseSyncManager.OTP_PURPOSE_LOGIN);
-                        otpIntent.putExtra(OtpVerificationActivity.EXTRA_EMAIL, email);
-                        startActivity(otpIntent);
-                    }
-
-                    @Override
-                    public void onError(String message) {
-                        syncManager.signOut();
-                        prefManager.clearUserSession();
-                        setLoading(false);
-                        new MaterialAlertDialogBuilder(LoginActivity.this)
-                                .setTitle("OTP Verification Error")
-                                .setMessage(message)
-                                .setPositiveButton(R.string.dialog_close, null)
-                                .show();
-                    }
-                });
+                String uid = (profile != null && profile.getUid() != null)
+                        ? profile.getUid()
+                        : syncManager.getCurrentUserId();
+                prefManager.setOtpVerifiedUid(uid);
+                setLoading(false);
+                String name = (profile != null && profile.getFullName() != null && !profile.getFullName().isEmpty())
+                        ? profile.getFullName()
+                        : email;
+                Toast.makeText(LoginActivity.this, getString(R.string.msg_welcome_back, name), Toast.LENGTH_SHORT).show();
+                proceedToDashboard();
             }
 
             @Override

@@ -130,26 +130,20 @@ public class AddEditIncomeActivity extends AppCompatActivity {
             if (categories != null && !categories.isEmpty()) {
                 for (int i = 0; i < categories.size(); i++) {
                     Category cat = categories.get(i);
-                    Chip chip = new Chip(this);
-                    chip.setText(cat.getName());
-                    chip.setCheckable(true);
-                    chip.setId(i + 1);
-                    chipGroupCategory.addView(chip);
-                    if (selectedCategory.equals(cat.getName()) || (currentIncome == null && i == 0)) {
-                        chip.setChecked(true);
-                        selectedCategory = cat.getName();
-                    }
+                    addOptionChip(chipGroupCategory, cat.getName(), i + 1);
                 }
             } else {
                 String[] defaults = new String[]{"Salary", "Freelance", "Business", "Interest", "Gift", "Refund", "Other Income"};
                 for (int i = 0; i < defaults.length; i++) {
-                    Chip chip = new Chip(this);
-                    chip.setText(defaults[i]);
-                    chip.setCheckable(true);
-                    chip.setId(i + 1);
-                    chipGroupCategory.addView(chip);
-                    if (i == 0) chip.setChecked(true);
+                    addOptionChip(chipGroupCategory, defaults[i], i + 1);
                 }
+            }
+            if (currentIncome == null && chipGroupCategory.getChildCount() > 0 && selectedCategory.isEmpty()) {
+                Chip first = (Chip) chipGroupCategory.getChildAt(0);
+                first.setChecked(true);
+                selectedCategory = first.getText().toString();
+            } else {
+                ensureChipSelected(chipGroupCategory, selectedCategory);
             }
         });
 
@@ -167,16 +161,20 @@ public class AddEditIncomeActivity extends AppCompatActivity {
             if (methods != null && !methods.isEmpty()) {
                 for (int i = 0; i < methods.size(); i++) {
                     PaymentMethod pm = methods.get(i);
-                    Chip chip = new Chip(this);
-                    chip.setText(pm.getName());
-                    chip.setCheckable(true);
-                    chip.setId(i + 100);
-                    chipGroupPayment.addView(chip);
-                    if (selectedPaymentMethod.equals(pm.getName()) || (currentIncome == null && i == 0)) {
-                        chip.setChecked(true);
-                        selectedPaymentMethod = pm.getName();
-                    }
+                    addOptionChip(chipGroupPayment, pm.getName(), i + 100);
                 }
+            } else {
+                String[] defaults = new String[]{"Bank Transfer", "UPI", "Cash", "Debit Card", "Credit Card"};
+                for (int i = 0; i < defaults.length; i++) {
+                    addOptionChip(chipGroupPayment, defaults[i], i + 100);
+                }
+            }
+            if (currentIncome == null && chipGroupPayment.getChildCount() > 0 && selectedPaymentMethod.isEmpty()) {
+                Chip first = (Chip) chipGroupPayment.getChildAt(0);
+                first.setChecked(true);
+                selectedPaymentMethod = first.getText().toString();
+            } else {
+                ensureChipSelected(chipGroupPayment, selectedPaymentMethod);
             }
         });
 
@@ -188,6 +186,40 @@ public class AddEditIncomeActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    private void addOptionChip(ChipGroup group, String label, int id) {
+        Chip chip = new Chip(this);
+        chip.setText(label);
+        chip.setCheckable(true);
+        chip.setId(id);
+        group.addView(chip);
+    }
+
+    private void ensureChipSelected(ChipGroup group, String value) {
+        if (group == null || group.getChildCount() == 0) return;
+        if (value != null && !value.trim().isEmpty()) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View child = group.getChildAt(i);
+                if (child instanceof Chip) {
+                    Chip chip = (Chip) child;
+                    if (chip.getText().toString().equalsIgnoreCase(value.trim())) {
+                        chip.setChecked(true);
+                        return;
+                    }
+                }
+            }
+            // Value not in default list (e.g. synced/custom category): add and check it
+            Chip extra = new Chip(this);
+            extra.setText(value.trim());
+            extra.setCheckable(true);
+            extra.setId(View.generateViewId());
+            group.addView(extra);
+            extra.setChecked(true);
+            return;
+        }
+        Chip first = (Chip) group.getChildAt(0);
+        first.setChecked(true);
     }
 
     private void checkEditMode() {
@@ -209,8 +241,10 @@ public class AddEditIncomeActivity extends AppCompatActivity {
                         }
                         selectedDateMillis = income.getDate();
                         tvSelectedDate.setText(DateUtils.formatDate(selectedDateMillis));
-                        selectedCategory = income.getCategory();
-                        selectedPaymentMethod = income.getPaymentMethod();
+                        selectedCategory = income.getCategory() != null ? income.getCategory() : "Salary";
+                        selectedPaymentMethod = income.getPaymentMethod() != null ? income.getPaymentMethod() : "Bank Transfer";
+                        ensureChipSelected(chipGroupCategory, selectedCategory);
+                        ensureChipSelected(chipGroupPayment, selectedPaymentMethod);
                     }
                 });
             }
@@ -248,6 +282,21 @@ public class AddEditIncomeActivity extends AppCompatActivity {
             return;
         }
 
+        int checkedCatId = chipGroupCategory.getCheckedChipId();
+        if (checkedCatId != View.NO_ID) {
+            Chip catChip = findViewById(checkedCatId);
+            if (catChip != null) {
+                selectedCategory = catChip.getText().toString();
+            }
+        }
+        int checkedPayId = chipGroupPayment.getCheckedChipId();
+        if (checkedPayId != View.NO_ID) {
+            Chip payChip = findViewById(checkedPayId);
+            if (payChip != null) {
+                selectedPaymentMethod = payChip.getText().toString();
+            }
+        }
+
         btnSave.setEnabled(false);
 
         if (editingIncomeId != -1 && currentIncome != null) {
@@ -273,7 +322,7 @@ public class AddEditIncomeActivity extends AppCompatActivity {
 
     private void confirmDelete() {
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Delete Income")
+                .setTitle(R.string.dialog_delete_income_title)
                 .setMessage("Are you sure you want to delete this income entry?")
                 .setPositiveButton(R.string.action_delete, (dialog, which) -> {
                     viewModel.deleteIncome(editingIncomeId, rows -> {

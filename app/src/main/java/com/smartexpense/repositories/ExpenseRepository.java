@@ -18,6 +18,7 @@ import com.smartexpense.models.Category;
 import com.smartexpense.models.CategoryBudget;
 import com.smartexpense.models.CategorySummary;
 import com.smartexpense.models.Expense;
+import com.smartexpense.models.HistoryItem;
 import com.smartexpense.models.Income;
 import com.smartexpense.models.MonthlyComparison;
 import com.smartexpense.models.PaymentMethod;
@@ -99,6 +100,7 @@ public class ExpenseRepository {
     private final MutableLiveData<Double> netBalanceLiveData = new MutableLiveData<>();
     private final MutableLiveData<List<CategorySummary>> monthlyCategoriesLiveData = new MutableLiveData<>();
     private final MutableLiveData<List<Expense>> filteredExpensesLiveData = new MutableLiveData<>();
+    private final MutableLiveData<List<HistoryItem>> filteredHistoryItemsLiveData = new MutableLiveData<>();
     private final MutableLiveData<List<CategoryBudget>> categoryBudgetsLiveData = new MutableLiveData<>();
 
     public static synchronized ExpenseRepository getInstance(Context context) {
@@ -124,6 +126,7 @@ public class ExpenseRepository {
 
         refreshDashboardData();
         loadAllExpenses();
+        loadAllIncomes();
     }
 
     // LiveData getters
@@ -136,6 +139,7 @@ public class ExpenseRepository {
     public LiveData<Double> getNetBalanceLiveData() { return netBalanceLiveData; }
     public LiveData<List<CategorySummary>> getMonthlyCategoriesLiveData() { return monthlyCategoriesLiveData; }
     public LiveData<List<Expense>> getFilteredExpensesLiveData() { return filteredExpensesLiveData; }
+    public LiveData<List<HistoryItem>> getFilteredHistoryItemsLiveData() { return filteredHistoryItemsLiveData; }
     public LiveData<List<CategoryBudget>> getCategoryBudgetsLiveData() { return categoryBudgetsLiveData; }
 
     public String getActiveUserId() {
@@ -149,6 +153,7 @@ public class ExpenseRepository {
     public void onUserSessionChanged() {
         refreshDashboardData();
         loadAllExpenses();
+        loadAllIncomes();
         getCategoryBudgets(null);
     }
 
@@ -164,7 +169,9 @@ public class ExpenseRepository {
                 netBalanceLiveData.setValue(0.0);
                 recentExpensesLiveData.setValue(new ArrayList<>());
                 allExpensesLiveData.setValue(new ArrayList<>());
+                allIncomesLiveData.setValue(new ArrayList<>());
                 filteredExpensesLiveData.setValue(new ArrayList<>());
+                filteredHistoryItemsLiveData.setValue(new ArrayList<>());
                 monthlyCategoriesLiveData.setValue(new ArrayList<>());
                 categoryBudgetsLiveData.setValue(new ArrayList<>());
                 QuickExpenseWidgetProvider.updateAllWidgets(context);
@@ -272,6 +279,7 @@ public class ExpenseRepository {
             mainHandler.post(() -> {
                 if (callback != null) callback.onComplete(id);
                 refreshDashboardData();
+                loadAllIncomes();
                 FirebaseSyncManager.getInstance(context).syncPendingOperations(null);
             });
         });
@@ -290,6 +298,7 @@ public class ExpenseRepository {
             mainHandler.post(() -> {
                 if (callback != null) callback.onComplete(rows);
                 refreshDashboardData();
+                loadAllIncomes();
                 FirebaseSyncManager.getInstance(context).syncPendingOperations(null);
             });
         });
@@ -307,8 +316,17 @@ public class ExpenseRepository {
             mainHandler.post(() -> {
                 if (callback != null) callback.onComplete(rows);
                 refreshDashboardData();
+                loadAllIncomes();
                 FirebaseSyncManager.getInstance(context).syncPendingOperations(null);
             });
+        });
+    }
+
+    public void loadAllIncomes() {
+        executor.execute(() -> {
+            String uid = getActiveUserId();
+            List<Income> incomes = uid.isEmpty() ? new ArrayList<>() : incomeDao.getAllIncomes(uid);
+            mainHandler.post(() -> allIncomesLiveData.setValue(incomes));
         });
     }
 
@@ -389,6 +407,40 @@ public class ExpenseRepository {
             String cat = (category == null || category.isEmpty()) ? "All" : category;
             List<Expense> filtered = expenseDao.searchAndFilterExpenses(uid, q, cat, startDate, endDate);
             mainHandler.post(() -> filteredExpensesLiveData.setValue(filtered));
+        });
+    }
+
+    public void filterHistory(String typeFilter, String query, String category, long startDate, long endDate) {
+        executor.execute(() -> {
+            String uid = getActiveUserId();
+            if (uid.isEmpty()) {
+                mainHandler.post(() -> filteredHistoryItemsLiveData.setValue(new ArrayList<>()));
+                return;
+            }
+            String q = (query == null) ? "" : query.trim();
+            String cat = (category == null || category.isEmpty()) ? "All" : category;
+            String mode = (typeFilter == null) ? "ALL" : typeFilter;
+
+            List<HistoryItem> merged = new ArrayList<>();
+            if (!"INCOME".equalsIgnoreCase(mode)) {
+                List<Expense> expenses = expenseDao.searchAndFilterExpenses(uid, q, cat, startDate, endDate);
+                for (Expense expense : expenses) {
+                    merged.add(HistoryItem.fromExpense(expense));
+                }
+            }
+            if (!"EXPENSE".equalsIgnoreCase(mode)) {
+                List<Income> incomes = incomeDao.searchAndFilterIncomes(uid, q, cat, startDate, endDate);
+                for (Income income : incomes) {
+                    merged.add(HistoryItem.fromIncome(income));
+                }
+            }
+
+            Collections.sort(merged, (a, b) -> {
+                int dateCmp = Long.compare(b.getDate(), a.getDate());
+                return dateCmp != 0 ? dateCmp : Long.compare(b.getId(), a.getId());
+            });
+
+            mainHandler.post(() -> filteredHistoryItemsLiveData.setValue(merged));
         });
     }
 
@@ -620,6 +672,7 @@ public class ExpenseRepository {
                 mainHandler.post(() -> {
                     refreshDashboardData();
                     loadAllExpenses();
+                    loadAllIncomes();
                     FirebaseSyncManager.getInstance(context).syncPendingOperations(null);
                 });
             }

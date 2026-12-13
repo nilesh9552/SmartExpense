@@ -2,6 +2,8 @@ package com.smartexpense;
 
 import com.smartexpense.models.AdminDashboardMetrics;
 import com.smartexpense.models.Expense;
+import com.smartexpense.models.HistoryItem;
+import com.smartexpense.models.Income;
 import com.smartexpense.models.UserProfile;
 import com.smartexpense.sync.FirebaseSyncManager;
 import com.smartexpense.utils.ValidationUtils;
@@ -114,5 +116,27 @@ public class AuthAndCloudSyncTest {
         assertFalse(ValidationUtils.isValidOtp("12ab56"));
         assertFalse(ValidationUtils.isValidOtp(""));
         assertFalse(ValidationUtils.isValidOtp(null));
+    }
+
+    @Test
+    public void testHistoryItemWrapsExpenseAndIncome() {
+        long now = System.currentTimeMillis();
+        Expense expense = new Expense("Lunch", 250.0, "Food", "UPI", now, "");
+        expense.setId(10L);
+        Income income = new Income("Salary", 50000.0, "Salary", "Bank Transfer", now + 1000L, "");
+        income.setId(20L);
+
+        HistoryItem expItem = HistoryItem.fromExpense(expense);
+        HistoryItem incItem = HistoryItem.fromIncome(income);
+
+        assertFalse(expItem.isIncome());
+        assertEquals("Lunch", expItem.getName());
+        assertEquals(250.0, expItem.getAmount(), 0.001);
+        assertEquals(10L, expItem.getId());
+
+        assertTrue(incItem.isIncome());
+        assertEquals("Salary", incItem.getName());
+        assertEquals(50000.0, incItem.getAmount(), 0.001);
+        assertEquals(20L, incItem.getId());
     }
 }

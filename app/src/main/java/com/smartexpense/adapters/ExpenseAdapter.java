@@ -1,7 +1,6 @@
 package com.smartexpense.adapters;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,10 +9,10 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.appcompat.widget.PopupMenu;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import com.smartexpense.R;
 import com.smartexpense.models.Expense;
+import com.smartexpense.utils.CategoryStyleHelper;
 import com.smartexpense.utils.CurrencyHelper;
 import com.smartexpense.utils.DateUtils;
 import java.util.ArrayList;
@@ -91,7 +90,7 @@ public class ExpenseAdapter extends RecyclerView.Adapter<ExpenseAdapter.ExpenseV
             String formattedAmount = "- " + CurrencyHelper.formatAmount(context, expense.getAmount());
             tvAmount.setText(formattedAmount);
 
-            setupCategoryAppearance(expense.getCategory());
+            CategoryStyleHelper.applyAppearance(context, expense.getCategory(), false, ivCategoryIcon, tvCategoryBadge);
 
             itemView.setOnClickListener(v -> {
                 if (listener != null) listener.onExpenseClick(expense);
@@ -116,49 +115,6 @@ public class ExpenseAdapter extends RecyclerView.Adapter<ExpenseAdapter.ExpenseV
                 return false;
             });
             popup.show();
-        }
-
-        private void setupCategoryAppearance(String category) {
-            int iconRes = R.drawable.ic_other;
-            int colorRes = R.color.cat_other;
-
-            if (category != null) {
-                switch (category.toLowerCase()) {
-                    case "food":
-                        iconRes = R.drawable.ic_food;
-                        colorRes = R.color.cat_food;
-                        break;
-                    case "transport":
-                        iconRes = R.drawable.ic_transport;
-                        colorRes = R.color.cat_transport;
-                        break;
-                    case "shopping":
-                        iconRes = R.drawable.ic_shopping;
-                        colorRes = R.color.cat_shopping;
-                        break;
-                    case "bills":
-                        iconRes = R.drawable.ic_bills;
-                        colorRes = R.color.cat_bills;
-                        break;
-                    case "health":
-                        iconRes = R.drawable.ic_health;
-                        colorRes = R.color.cat_health;
-                        break;
-                    case "education":
-                        iconRes = R.drawable.ic_education;
-                        colorRes = R.color.cat_education;
-                        break;
-                    case "entertainment":
-                        iconRes = R.drawable.ic_entertainment;
-                        colorRes = R.color.cat_entertainment;
-                        break;
-                }
-            }
-
-            int color = ContextCompat.getColor(context, colorRes);
-            ivCategoryIcon.setImageResource(iconRes);
-            ivCategoryIcon.setColorFilter(color);
-            tvCategoryBadge.setTextColor(color);
         }
     }
 }

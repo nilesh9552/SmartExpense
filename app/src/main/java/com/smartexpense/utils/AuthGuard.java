@@ -21,9 +21,7 @@ public final class AuthGuard {
      */
     public static boolean requireAuthenticatedUser(Activity activity) {
         FirebaseSyncManager syncManager = FirebaseSyncManager.getInstance(activity);
-        PreferenceManager prefManager = new PreferenceManager(activity);
-        String uid = syncManager.getCurrentUserId();
-        if (!syncManager.isUserSignedIn() || !prefManager.isOtpVerifiedForUser(uid)) {
+        if (!syncManager.isUserSignedIn()) {
             Intent intent = new Intent(activity, LoginActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             activity.startActivity(intent);

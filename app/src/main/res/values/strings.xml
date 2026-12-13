@@ -80,6 +80,11 @@
     <string name="history_title">Transaction History</string>
     <string name="search_hint">Search transactions…</string>
     <string name="filter_all">All</string>
+    <string name="filter_expenses">Expenses</string>
+    <string name="filter_income">Income</string>
+    <string name="action_add_income_short">+ Income</string>
+    <string name="dialog_delete_income_title">Delete Income</string>
+    <string name="dialog_delete_income_message">Are you sure you want to delete \"%1$s\"?</string>
     <string name="filter_today">Today</string>
     <string name="filter_this_week">This Week</string>
     <string name="filter_this_month">This Month</string>
