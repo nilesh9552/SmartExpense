@@ -63,6 +63,7 @@ function createMailer() {
     host,
     port,
     secure: port === 465,
+    requireTLS: port === 587,
     auth: { user, pass }
   });
 }
@@ -92,45 +93,97 @@ function timingSafeEqualHex(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+function resolveSenderIdentity() {
+  const smtpUser = String(process.env.SMTP_USER || '').trim();
+  const rawFrom = String(process.env.SMTP_FROM || '').trim();
+  if (!rawFrom) {
+    return { from: { name: 'Smart Expense', address: smtpUser }, email: smtpUser };
+  }
+  const bracketMatch = rawFrom.match(/<([^>]+)>/);
+  if (bracketMatch) {
+    return { from: rawFrom, email: bracketMatch[1].trim() };
+  }
+  return { from: { name: 'Smart Expense', address: rawFrom }, email: rawFrom };
+}
+
 async function sendOtpEmail(email, otp, purpose) {
   if (!mailer) {
     throw new Error('SMTP is not configured on the backend server. Set SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASS.');
   }
 
-  let subject = 'Smart Expense Verification Code';
-  let actionLabel = 'complete your verification';
+  let subject = 'Smart Expense: One-time confirmation code';
+  let heading = 'Email Confirmation';
+  let actionLabel = 'complete your request';
   if (purpose === 'register') {
-    subject = 'Verify your Smart Expense account';
-    actionLabel = 'complete your registration';
+    subject = 'Smart Expense: Confirm your email address';
+    heading = 'Welcome to Smart Expense';
+    actionLabel = 'finish creating your account';
   } else if (purpose === 'login') {
-    subject = 'Smart Expense Sign-In Verification Code';
-    actionLabel = 'complete your sign in';
+    subject = 'Smart Expense: Sign-in confirmation code';
+    heading = 'Sign-In Confirmation';
+    actionLabel = 'confirm your sign in';
   } else if (purpose === 'forgot_password') {
-    subject = 'Smart Expense Password Reset Code';
+    subject = 'Smart Expense: Password reset code';
+    heading = 'Password Reset Request';
     actionLabel = 'reset your password';
   }
 
-  const from = process.env.SMTP_FROM || `Smart Expense <${process.env.SMTP_USER}>`;
+  const sender = resolveSenderIdentity();
+  const smtpUser = String(process.env.SMTP_USER || '').trim();
+
   const text = [
-    `Your Smart Expense verification code to ${actionLabel} is: ${otp}`,
+    'Hello,',
     '',
-    'This code expires in 5 minutes. Never share this code with anyone.',
+    `Please use the following 6-digit code to ${actionLabel} on Smart Expense:`,
     '',
-    'Smart Expense'
+    `Code: ${otp}`,
+    '',
+    'This code is valid for 5 minutes. If you did not ask for this code, please ignore this message and your account will remain unchanged.',
+    '',
+    'Regards,',
+    'Smart Expense Support'
   ].join('\n');
 
-  const html = `
-    <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; border: 1px solid #E2E8F0; border-radius: 12px;">
-      <h2 style="color: #00875A; margin-top: 0;">Smart Expense</h2>
-      <p style="color: #0F172A; font-size: 14px;">Use the verification code below to ${actionLabel}:</p>
-      <div style="background: #F1F5F9; padding: 16px; text-align: center; border-radius: 8px; margin: 20px 0;">
-        <span style="font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #0F172A;">${otp}</span>
-      </div>
-      <p style="color: #64748B; font-size: 12px; margin-bottom: 0;">This code expires in 5 minutes. If you did not request this, you can safely ignore this email.</p>
-    </div>
-  `;
+  const html = [
+    '<!DOCTYPE html>',
+    '<html lang="en">',
+    '<head>',
+    '<meta charset="UTF-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
+    `<title>${subject}</title>`,
+    '</head>',
+    '<body style="margin:0;padding:24px;background-color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial,sans-serif;color:#0F172A;">',
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;">',
+    '<tr><td style="padding:28px 28px 20px 28px;">',
+    `<p style="margin:0 0 6px 0;font-size:13px;font-weight:600;color:#00875A;">Smart Expense</p>`,
+    `<h1 style="margin:0 0 14px 0;font-size:20px;line-height:1.3;color:#0F172A;">${heading}</h1>`,
+    '<p style="margin:0 0 12px 0;font-size:14px;line-height:1.6;color:#334155;">Hello,</p>',
+    `<p style="margin:0 0 18px 0;font-size:14px;line-height:1.6;color:#334155;">Please enter the following 6-digit one-time code in the Smart Expense app to ${actionLabel}:</p>`,
+    `<div style="margin:18px 0;padding:14px 18px;background-color:#F1F5F9;border-radius:8px;text-align:center;">`,
+    `<span style="font-size:26px;font-weight:700;letter-spacing:4px;color:#0F172A;font-family:monospace;">${otp}</span>`,
+    '</div>',
+    '<p style="margin:0 0 10px 0;font-size:13px;line-height:1.6;color:#475569;">This code stays valid for 5 minutes.</p>',
+    '<p style="margin:0 0 18px 0;font-size:13px;line-height:1.6;color:#64748B;">If you did not request this email, no further action is needed and you can safely disregard this message.</p>',
+    '<hr style="border:none;border-top:1px solid #E2E8F0;margin:18px 0;">',
+    '<p style="margin:0;font-size:12px;color:#64748B;">Regards,<br>Smart Expense App</p>',
+    '</td></tr>',
+    '</table>',
+    '</body>',
+    '</html>'
+  ].join('\n');
 
-  await mailer.sendMail({ from, to: email, subject, text, html });
+  await mailer.sendMail({
+    from: sender.from,
+    to: email,
+    replyTo: sender.email || smtpUser,
+    envelope: smtpUser ? { from: smtpUser, to: email } : undefined,
+    headers: {
+      'X-Auto-Response-Suppress': 'OOF, AutoReply'
+    },
+    subject,
+    text,
+    html
+  });
 }
 
 async function verifyStoredOtp(email, otp, purpose) {
