@@ -23,15 +23,18 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
+import com.smartexpense.BuildConfig;
 import com.smartexpense.R;
 import com.smartexpense.activities.AuthActivity;
 import com.smartexpense.activities.CategoryBudgetActivity;
 import com.smartexpense.activities.EditProfileActivity;
+import com.smartexpense.activities.LegalDocumentActivity;
 import com.smartexpense.activities.LoginActivity;
 import com.smartexpense.activities.RecurringTransactionsActivity;
 import com.smartexpense.models.Expense;
 import com.smartexpense.repositories.ExpenseRepository;
 import com.smartexpense.sync.FirebaseSyncManager;
+import com.smartexpense.utils.AccountDeletionHelper;
 import com.smartexpense.utils.CsvExportHelper;
 import com.smartexpense.utils.CsvImportHelper;
 import com.smartexpense.utils.CurrencyHelper;
@@ -53,6 +56,7 @@ public class SettingsFragment extends Fragment {
     private LinearLayout itemAccountSync;
     private TextView tvAccountSyncSummary;
     private LinearLayout itemSignOut;
+    private LinearLayout itemDeleteAccount;
     private LinearLayout itemCurrency;
     private TextView tvCurrentCurrency;
     private LinearLayout itemMonthlyBudget;
@@ -65,6 +69,10 @@ public class SettingsFragment extends Fragment {
     private LinearLayout itemExportPdf;
     private LinearLayout itemImportCsv;
     private LinearLayout itemGoogleSheets;
+    private LinearLayout itemPrivacyPolicy;
+    private LinearLayout itemTerms;
+    private LinearLayout itemContactSupport;
+    private TextView tvAppVersion;
     private MaterialCardView cardAboutApp;
 
     private final ActivityResultLauncher<Intent> importCsvLauncher =
@@ -107,6 +115,7 @@ public class SettingsFragment extends Fragment {
         itemAccountSync = view.findViewById(R.id.item_pref_account_sync);
         tvAccountSyncSummary = view.findViewById(R.id.tv_account_sync_summary);
         itemSignOut = view.findViewById(R.id.item_pref_sign_out);
+        itemDeleteAccount = view.findViewById(R.id.item_pref_delete_account);
         itemCurrency = view.findViewById(R.id.item_pref_currency);
         tvCurrentCurrency = view.findViewById(R.id.tv_current_currency);
         itemMonthlyBudget = view.findViewById(R.id.item_pref_monthly_budget);
@@ -119,7 +128,13 @@ public class SettingsFragment extends Fragment {
         itemExportPdf = view.findViewById(R.id.item_pref_export_pdf);
         itemImportCsv = view.findViewById(R.id.item_pref_import_csv);
         itemGoogleSheets = view.findViewById(R.id.item_pref_google_sheets);
+        itemPrivacyPolicy = view.findViewById(R.id.item_pref_privacy_policy);
+        itemTerms = view.findViewById(R.id.item_pref_terms);
+        itemContactSupport = view.findViewById(R.id.item_pref_contact_support);
+        tvAppVersion = view.findViewById(R.id.tv_app_version);
         cardAboutApp = view.findViewById(R.id.card_about_app);
+
+        tvAppVersion.setText("Version " + BuildConfig.VERSION_NAME + " • Offline First");
     }
 
     private void displayCurrentSettings() {
@@ -168,6 +183,7 @@ public class SettingsFragment extends Fragment {
         });
 
         itemSignOut.setOnClickListener(v -> confirmSignOut());
+        itemDeleteAccount.setOnClickListener(v -> AccountDeletionHelper.confirmAndDelete(requireActivity()));
 
         itemCurrency.setOnClickListener(v -> showCurrencyPickerDialog());
 
@@ -195,13 +211,29 @@ public class SettingsFragment extends Fragment {
 
         itemGoogleSheets.setOnClickListener(v -> handleGoogleSheetsBackup());
 
+        itemPrivacyPolicy.setOnClickListener(v -> LegalDocumentActivity.open(requireContext(), LegalDocumentActivity.DOC_PRIVACY));
+        itemTerms.setOnClickListener(v -> LegalDocumentActivity.open(requireContext(), LegalDocumentActivity.DOC_TERMS));
+        itemContactSupport.setOnClickListener(v -> openSupportEmail());
+
         cardAboutApp.setOnClickListener(v -> {
             new MaterialAlertDialogBuilder(requireContext())
                     .setTitle(R.string.app_name)
-                    .setMessage("Version 1.0.0\n\nThis application is made by Nilesh Jagtao.\n\nSmartExpense is an offline-first personal financial manager with Room persistence and Firebase Cloud Firestore synchronization.")
+                    .setMessage("Version " + BuildConfig.VERSION_NAME
+                            + "\n\nThis application is made by Nilesh Jagtap.\n\n"
+                            + "SmartExpense is an offline-first personal financial manager with Room persistence and Firebase Cloud Firestore synchronization.")
                     .setPositiveButton(R.string.dialog_close, null)
                     .show();
         });
+    }
+
+    private void openSupportEmail() {
+        Intent emailIntent = new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + getString(R.string.support_email)));
+        emailIntent.putExtra(Intent.EXTRA_SUBJECT, "Smart Expense Support (" + BuildConfig.VERSION_NAME + ")");
+        try {
+            startActivity(Intent.createChooser(emailIntent, getString(R.string.contact_support_title)));
+        } catch (Exception e) {
+            Toast.makeText(requireContext(), "Support Email: " + getString(R.string.support_email), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void confirmSignOut() {

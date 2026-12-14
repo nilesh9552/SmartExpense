@@ -27,19 +27,19 @@ jobs:
           cache: gradle
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest
+        run: ./gradlew testGithubDebugUnitTest testPlaystoreDebugUnitTest
 
       - name: Run Android lint
-        run: ./gradlew lintDebug
+        run: ./gradlew lintGithubDebug lintPlaystoreDebug
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleGithubDebug
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: SmartExpense-debug-${{ github.run_number }}
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/github/debug/*.apk
           retention-days: 30
 
       - name: Decode signing key and Firebase config
@@ -57,7 +57,7 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           echo "$GOOGLE_SERVICES_BASE64" | base64 --decode > app/google-services.json
 
-      - name: Build signed release APK
+      - name: Build signed release APK and Play Store AAB
         env:
           SMARTEXPENSE_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
           SMARTEXPENSE_KEYSTORE_PASS: ${{ secrets.SMARTEXPENSE_KEYSTORE_PASS }}
@@ -66,26 +66,33 @@ jobs:
         run: |
           VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
           VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
-          ./gradlew -PsmartExpenseVersionCode="$VERSION_CODE" -PsmartExpenseVersionName="$VERSION_NAME" assembleRelease
+          ./gradlew -PsmartExpenseVersionCode="$VERSION_CODE" -PsmartExpenseVersionName="$VERSION_NAME" assembleGithubRelease bundlePlaystoreRelease
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: SmartExpense-${{ github.run_number }}
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/github/release/app-github-release.apk
+          retention-days: 90
+
+      - name: Upload Play Store AAB artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: SmartExpense-playstore-aab-${{ github.run_number }}
+          path: app/build/outputs/bundle/playstoreRelease/app-playstore-release.aab
           retention-days: 90
 
       - name: Create update metadata
         run: |
-          APK="app/build/outputs/apk/release/app-release.apk"
+          APK="app/build/outputs/apk/github/release/app-github-release.apk"
           VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
           VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
           RELEASE_TAG="build-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
           export VERSION_CODE VERSION_NAME RELEASE_TAG
-          sha256sum "$APK" | awk '{print $1}' > app/build/outputs/apk/release/sha256.txt
+          sha256sum "$APK" | awk '{print $1}' > app/build/outputs/apk/github/release/sha256.txt
           python3 - <<'PY'
           import hashlib, json, os, pathlib
-          apk = pathlib.Path('app/build/outputs/apk/release/app-release.apk')
+          apk = pathlib.Path('app/build/outputs/apk/github/release/app-github-release.apk')
           metadata = {
               'packageName': 'com.smartexpense',
               'versionCode': int(os.environ['VERSION_CODE']),
@@ -94,18 +101,18 @@ jobs:
               'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
               'releaseUrl': f'https://github.com/{os.environ["GITHUB_REPOSITORY"]}/releases/tag/{os.environ["RELEASE_TAG"]}'
           }
-          pathlib.Path('app/build/outputs/apk/release/update.json').write_text(json.dumps(metadata, indent=2) + '\n')
+          pathlib.Path('app/build/outputs/apk/github/release/update.json').write_text(json.dumps(metadata, indent=2) + '\n')
           PY
-          cp "$APK" app/build/outputs/apk/release/SmartExpense.apk
+          cp "$APK" app/build/outputs/apk/github/release/SmartExpense.apk
 
       - name: Upload release assets for publishing
         uses: actions/upload-artifact@v7
         with:
           name: SmartExpense-release-assets
           path: |
-            app/build/outputs/apk/release/SmartExpense.apk
-            app/build/outputs/apk/release/update.json
-            app/build/outputs/apk/release/sha256.txt
+            app/build/outputs/apk/github/release/SmartExpense.apk
+            app/build/outputs/apk/github/release/update.json
+            app/build/outputs/apk/github/release/sha256.txt
           retention-days: 1
 
   publish-release:

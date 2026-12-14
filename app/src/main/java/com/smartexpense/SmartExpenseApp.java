@@ -89,14 +89,16 @@ public class SmartExpenseApp extends Application {
                 syncWork
         );
 
-        PeriodicWorkRequest updateWork = new PeriodicWorkRequest.Builder(
-                com.smartexpense.workers.UpdateNotificationWorker.class,
-                24, TimeUnit.HOURS
-        ).setConstraints(syncConstraints).build();
-        workManager.enqueueUniquePeriodicWork(
-                WORK_UPDATE_CHECK,
-                ExistingPeriodicWorkPolicy.KEEP,
-                updateWork
-        );
+        if (BuildConfig.ENABLE_SELF_UPDATE) {
+            PeriodicWorkRequest updateWork = new PeriodicWorkRequest.Builder(
+                    com.smartexpense.workers.UpdateNotificationWorker.class,
+                    24, TimeUnit.HOURS
+            ).setConstraints(syncConstraints).build();
+            workManager.enqueueUniquePeriodicWork(
+                    WORK_UPDATE_CHECK,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    updateWork
+            );
+        }
     }
 }

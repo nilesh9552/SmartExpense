@@ -98,6 +98,15 @@ public class LoginActivity extends AppCompatActivity {
         btnForgotPassword.setOnClickListener(v -> openForgotPasswordOtp());
         btnCreateAccount.setOnClickListener(v -> startActivity(new Intent(this, RegisterActivity.class)));
         btnAdminLogin.setOnClickListener(v -> startActivity(new Intent(this, AdminLoginActivity.class)));
+
+        View btnPrivacy = findViewById(R.id.btn_login_privacy_policy);
+        if (btnPrivacy != null) {
+            btnPrivacy.setOnClickListener(v -> LegalDocumentActivity.open(this, LegalDocumentActivity.DOC_PRIVACY));
+        }
+        View btnTerms = findViewById(R.id.btn_login_terms);
+        if (btnTerms != null) {
+            btnTerms.setOnClickListener(v -> LegalDocumentActivity.open(this, LegalDocumentActivity.DOC_TERMS));
+        }
     }
 
     private void attemptLogin() {

@@ -9,10 +9,13 @@ import android.os.Looper;
 import android.util.Log;
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.FirebaseApp;
+import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.AuthResult;
+import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException;
 import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.GetTokenResult;
@@ -1117,54 +1120,113 @@ public class FirebaseSyncManager {
         }
     }
 
+    public interface DeleteAccountCallback {
+        void onSuccess();
+        void onRequiresRecentLogin();
+        void onError(String message);
+    }
+
+    public void reauthenticateWithPassword(String password, SimpleCallback callback) {
+        FirebaseUser user = getCurrentUser();
+        if (!isFirebaseAvailable() || user == null || user.getEmail() == null) {
+            mainHandler.post(() -> callback.onError("No authenticated email session found."));
+            return;
+        }
+        AuthCredential credential = EmailAuthProvider.getCredential(user.getEmail(), password);
+        user.reauthenticate(credential)
+                .addOnSuccessListener(unused -> mainHandler.post(() -> callback.onSuccess("Verified.")))
+                .addOnFailureListener(e -> mainHandler.post(() ->
+                        callback.onError(mapAuthException(e, "Password verification failed."))));
+    }
+
     /**
      * Account Deletion workflow:
      * Removes user data in Firestore, clears local Room rows for the user, and deletes Firebase Auth user.
      */
     public void deleteUserAccount(Runnable onSuccess, Runnable onFailure) {
+        deleteUserAccount(new DeleteAccountCallback() {
+            @Override
+            public void onSuccess() {
+                if (onSuccess != null) onSuccess.run();
+            }
+
+            @Override
+            public void onRequiresRecentLogin() {
+                if (onFailure != null) onFailure.run();
+            }
+
+            @Override
+            public void onError(String message) {
+                if (onFailure != null) onFailure.run();
+            }
+        });
+    }
+
+    public void deleteUserAccount(DeleteAccountCallback callback) {
         if (!isFirebaseAvailable() || !isUserSignedIn()) {
-            if (onFailure != null) onFailure.run();
+            mainHandler.post(() -> callback.onError("You must be signed in to delete your account."));
             return;
         }
 
         FirebaseUser user = getCurrentUser();
         if (user == null) {
-            if (onFailure != null) onFailure.run();
+            mainHandler.post(() -> callback.onError("No active user found."));
             return;
         }
 
         String userId = user.getUid();
         executor.execute(() -> {
-            boolean deleted = false;
             try {
-                FirebaseFirestore firestore = FirebaseFirestore.getInstance();
-                String[] collections = {"expenses", "incomes", "budgets", "categories", "paymentMethods"};
-                for (String collection : collections) {
-                    QuerySnapshot snapshot = Tasks.await(firestore.collection("users").document(userId)
-                            .collection(collection).get(), 15, TimeUnit.SECONDS);
-                    List<DocumentSnapshot> docs = snapshot.getDocuments();
-                    for (int start = 0; start < docs.size(); start += 500) {
-                        WriteBatch batch = firestore.batch();
-                        int end = Math.min(start + 500, docs.size());
-                        for (int i = start; i < end; i++) batch.delete(docs.get(i).getReference());
-                        Tasks.await(batch.commit(), 15, TimeUnit.SECONDS);
+                // Preferred path: trusted backend deletes Firestore subcollections + Auth atomically
+                boolean serverDeleted = false;
+                try {
+                    GetTokenResult tokenResult = Tasks.await(user.getIdToken(true), 15, TimeUnit.SECONDS);
+                    String idToken = tokenResult.getToken();
+                    if (idToken != null && !idToken.isEmpty()) {
+                        postJsonToBackend("/api/auth/delete-self", new JSONObject(), idToken);
+                        serverDeleted = true;
                     }
+                } catch (Exception backendErr) {
+                    Log.w(TAG, "Backend self-delete unavailable, falling back to client deletion: " + backendErr.getMessage());
                 }
-                Tasks.await(firestore.collection("users").document(userId).delete(), 15, TimeUnit.SECONDS);
-                Tasks.await(user.delete(), 15, TimeUnit.SECONDS);
+
+                if (!serverDeleted) {
+                    FirebaseFirestore firestore = FirebaseFirestore.getInstance();
+                    String[] collections = {"expenses", "incomes", "budgets", "categories", "paymentMethods"};
+                    for (String collection : collections) {
+                        QuerySnapshot snapshot = Tasks.await(firestore.collection("users").document(userId)
+                                .collection(collection).get(), 15, TimeUnit.SECONDS);
+                        List<DocumentSnapshot> docs = snapshot.getDocuments();
+                        for (int start = 0; start < docs.size(); start += 500) {
+                            WriteBatch batch = firestore.batch();
+                            int end = Math.min(start + 500, docs.size());
+                            for (int i = start; i < end; i++) batch.delete(docs.get(i).getReference());
+                            Tasks.await(batch.commit(), 15, TimeUnit.SECONDS);
+                        }
+                    }
+                    Tasks.await(firestore.collection("users").document(userId).delete(), 15, TimeUnit.SECONDS);
+                    Tasks.await(user.delete(), 15, TimeUnit.SECONDS);
+                }
+
                 database.expenseDao().deleteExpensesForUser(userId);
                 database.incomeDao().deleteIncomesForUser(userId);
                 database.syncQueueDao().clearAll();
                 database.categoryBudgetDao().deleteAllBudgets();
+                try {
+                    FirebaseAuth.getInstance().signOut();
+                } catch (Exception ignored) {}
                 new PreferenceManager(context).clearUserSession();
-                deleted = true;
+                mainHandler.post(callback::onSuccess);
             } catch (Exception e) {
                 Log.e(TAG, "Failed account deletion", e);
-            }
-            if (deleted) {
-                if (onSuccess != null) onSuccess.run();
-            } else if (onFailure != null) {
-                onFailure.run();
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                if (cause instanceof FirebaseAuthRecentLoginRequiredException
+                        || e instanceof FirebaseAuthRecentLoginRequiredException) {
+                    mainHandler.post(callback::onRequiresRecentLogin);
+                } else {
+                    String msg = cause.getMessage() != null ? cause.getMessage() : "Unable to delete account.";
+                    mainHandler.post(() -> callback.onError(msg));
+                }
             }
         });
     }

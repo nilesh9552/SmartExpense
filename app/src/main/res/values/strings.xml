@@ -275,4 +275,45 @@
 
     <!-- Attribution -->
     <string name="developer_credit">This application is made by Nilesh Jagtap</string>
+
+    <!-- Legal, Privacy Policy & Play Store Compliance -->
+    <string name="section_legal">Legal &amp; Support</string>
+    <string name="privacy_policy_title">Privacy Policy</string>
+    <string name="privacy_policy_desc">How your account &amp; financial records are protected</string>
+    <string name="terms_title">Terms of Service</string>
+    <string name="terms_desc">App usage terms and user responsibilities</string>
+    <string name="contact_support_title">Contact Support</string>
+    <string name="support_email">njagtap872@gmail.com</string>
+    <string name="delete_account_title">Delete Account</string>
+    <string name="delete_account_desc">Permanently delete your account &amp; all cloud data</string>
+    <string name="action_delete_everything">Delete Permanently</string>
+    <string name="msg_account_deleted">Account and all cloud data deleted</string>
+    <string name="action_open_online">Open Online Version</string>
+    <string name="legal_last_updated">Last updated: December 14, 2026 • Developer: Nilesh Jagtap</string>
+    <string name="privacy_policy_html"><![CDATA[
+        <p><b>Smart Expense</b> respects your privacy and is committed to protecting your personal and financial data.</p>
+        <p><b>1. Information We Collect</b><br/>
+        • <b>Account Profile:</b> Full name, email address, optional mobile number, occupation, monthly income, and monthly budget.<br/>
+        • <b>Financial Ledger:</b> Expenses, income records, category budgets, payment methods, dates, and optional notes you enter.<br/>
+        • <b>Diagnostics:</b> Basic app performance and authentication/sync diagnostics via Google Firebase (Authentication, Cloud Firestore, Analytics).</p>
+        <p><b>2. How Your Data Is Used &amp; Stored</b><br/>
+        Your ledger is stored offline-first in an on-device Room/SQLite database and synced over encrypted HTTPS/TLS to your isolated Firebase Firestore path (users/{uid}). We do <b>not</b> sell your data and we do <b>not</b> show third-party ads.</p>
+        <p><b>3. Account &amp; Data Deletion</b><br/>
+        You can permanently delete your account and all cloud records anytime via <b>Settings &rarr; Account &amp; Cloud &rarr; Delete Account</b>, or online at <a href="https://smart-expense-backend-1085680823356.asia-south1.run.app/delete-account">smart-expense-backend/delete-account</a>.</p>
+        <p><b>4. Children\'s Privacy</b><br/>
+        Smart Expense is not intended for children under 13.</p>
+        <p><b>5. Contact</b><br/>
+        Email: <a href="mailto:njagtap872@gmail.com">njagtap872@gmail.com</a></p>
+    ]]></string>
+    <string name="terms_html"><![CDATA[
+        <p>By using <b>Smart Expense</b>, you agree to these Terms of Service.</p>
+        <p><b>1. Personal Budgeting Tool</b><br/>
+        Smart Expense is provided for personal expense, income, and budget tracking only. It does not constitute financial, tax, or legal advice.</p>
+        <p><b>2. Your Account &amp; Backups</b><br/>
+        You are responsible for keeping your password secure and maintaining your own CSV/PDF exports when needed.</p>
+        <p><b>3. Account Deletion</b><br/>
+        You may delete your account and cloud records at any time from Settings or our web deletion page.</p>
+        <p><b>4. Support</b><br/>
+        Questions or feedback: <a href="mailto:njagtap872@gmail.com">njagtap872@gmail.com</a></p>
+    ]]></string>
 </resources>

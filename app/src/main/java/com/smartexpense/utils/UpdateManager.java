@@ -8,6 +8,7 @@ import android.os.Build;
 import android.provider.Settings;
 import androidx.core.content.FileProvider;
 import androidx.appcompat.app.AlertDialog;
+import com.smartexpense.BuildConfig;
 import com.smartexpense.R;
 import com.smartexpense.utils.NotificationUtils;
 import org.json.JSONObject;
@@ -37,6 +38,7 @@ public final class UpdateManager {
     }
 
     public static void checkInBackground(Context context, boolean force) {
+        if (!BuildConfig.ENABLE_SELF_UPDATE) return;
         Context app = context.getApplicationContext();
         long last = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(LAST_CHECK, 0);
         if (!force && System.currentTimeMillis() - last < CHECK_INTERVAL_MS) return;
@@ -61,6 +63,7 @@ public final class UpdateManager {
     }
 
     public static void checkForUpdateNotification(Context context) {
+        if (!BuildConfig.ENABLE_SELF_UPDATE) return;
         try {
             JSONObject release = fetchJson(RELEASE_API);
             JSONObject metadata = null;
@@ -82,6 +85,7 @@ public final class UpdateManager {
     }
 
     public static void resumePendingInstall(Activity activity) {
+        if (!BuildConfig.ENABLE_SELF_UPDATE) return;
         File apk = new File(activity.getCacheDir(), "SmartExpense-update.apk");
         android.content.SharedPreferences prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (prefs.getBoolean(INSTALLER_OPEN, false)) {

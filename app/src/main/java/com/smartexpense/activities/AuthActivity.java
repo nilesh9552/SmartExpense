@@ -25,6 +25,7 @@ import com.google.firebase.auth.GoogleAuthProvider;
 import com.smartexpense.R;
 import com.smartexpense.repositories.ExpenseRepository;
 import com.smartexpense.sync.FirebaseSyncManager;
+import com.smartexpense.utils.AccountDeletionHelper;
 import com.smartexpense.utils.AuthGuard;
 import com.smartexpense.utils.PreferenceManager;
 
@@ -218,24 +219,6 @@ public class AuthActivity extends AppCompatActivity {
     }
 
     private void confirmAccountDeletion() {
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Delete Account")
-                .setMessage(R.string.delete_account_confirm)
-                .setPositiveButton("Delete Everything", (dialog, which) -> {
-                    syncManager.deleteUserAccount(
-                            () -> runOnUiThread(() -> {
-                                Toast.makeText(this, "Account and cloud records deleted", Toast.LENGTH_LONG).show();
-                                Intent intent = new Intent(this, LoginActivity.class);
-                                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                                startActivity(intent);
-                                finish();
-                            }),
-                            () -> runOnUiThread(() -> {
-                                Toast.makeText(this, "Failed to delete account. Please re-authenticate and retry.", Toast.LENGTH_LONG).show();
-                            })
-                    );
-                })
-                .setNegativeButton(R.string.dialog_cancel, null)
-                .show();
+        AccountDeletionHelper.confirmAndDelete(this);
     }
 }

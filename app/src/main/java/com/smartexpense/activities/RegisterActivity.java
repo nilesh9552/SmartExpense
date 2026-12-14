@@ -80,6 +80,15 @@ public class RegisterActivity extends AppCompatActivity {
 
         btnRegister.setOnClickListener(v -> validateAndRegister());
         btnBackToLogin.setOnClickListener(v -> finish());
+
+        View btnPrivacy = findViewById(R.id.btn_reg_privacy_policy);
+        if (btnPrivacy != null) {
+            btnPrivacy.setOnClickListener(v -> LegalDocumentActivity.open(this, LegalDocumentActivity.DOC_PRIVACY));
+        }
+        View btnTerms = findViewById(R.id.btn_reg_terms);
+        if (btnTerms != null) {
+            btnTerms.setOnClickListener(v -> LegalDocumentActivity.open(this, LegalDocumentActivity.DOC_TERMS));
+        }
     }
 
     private void setupToolbar() {
