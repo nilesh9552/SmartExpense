@@ -5,6 +5,7 @@ import androidx.room.Insert;
 import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
 import androidx.room.Update;
+import com.smartexpense.models.AnalyticsBucket;
 import com.smartexpense.models.Income;
 import java.util.List;
 
@@ -49,6 +50,9 @@ public interface IncomeDao {
 
     @Query("SELECT COUNT(*) FROM incomes WHERE COALESCE(user_id, '') = :userId AND income_date >= :startDate AND income_date <= :endDate")
     int getIncomeCountBetween(String userId, long startDate, long endDate);
+
+    @Query("SELECT payment_method AS label, COALESCE(SUM(amount), 0.0) AS total, COUNT(*) AS count FROM incomes WHERE COALESCE(user_id, '') = :userId AND income_date >= :startDate AND income_date <= :endDate GROUP BY payment_method ORDER BY total DESC")
+    List<AnalyticsBucket> getPaymentTotalsBetween(String userId, long startDate, long endDate);
 
     @Query("SELECT * FROM incomes WHERE COALESCE(user_id, '') = :userId " +
             "AND (income_name LIKE '%' || :query || '%' OR notes LIKE '%' || :query || '%') " +

@@ -1,11 +1,15 @@
 package com.smartexpense.activities;
 
 import android.app.DatePickerDialog;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.appbar.MaterialToolbar;
@@ -23,10 +27,12 @@ import com.smartexpense.models.PaymentMethod;
 import com.smartexpense.utils.AuthGuard;
 import com.smartexpense.utils.DateUtils;
 import com.smartexpense.utils.PreferenceManager;
+import com.smartexpense.utils.ReceiptStorageHelper;
 import com.smartexpense.viewmodels.ExpenseViewModel;
 import com.smartexpense.viewmodels.ExpenseViewModelFactory;
 import java.util.Calendar;
 import java.util.List;
+import java.util.concurrent.Executors;
 
 public class AddEditIncomeActivity extends AppCompatActivity {
 
@@ -48,12 +54,22 @@ public class AddEditIncomeActivity extends AppCompatActivity {
     private MaterialButton btnSave;
     private MaterialButton btnCancel;
     private MaterialButton btnDelete;
+    private TextView tvReceiptStatus;
+    private MaterialButton btnAttachReceipt;
+    private MaterialButton btnViewReceipt;
+    private MaterialButton btnRemoveReceipt;
 
     private long selectedDateMillis;
     private long editingIncomeId = -1;
     private Income currentIncome = null;
     private String selectedCategory = "Salary";
     private String selectedPaymentMethod = "Bank Transfer";
+    private String receiptPath = null;
+
+    private final ActivityResultLauncher<String> pickReceiptLauncher = registerForActivityResult(
+            new ActivityResultContracts.GetContent(),
+            this::handlePickedReceipt
+    );
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,6 +86,7 @@ public class AddEditIncomeActivity extends AppCompatActivity {
         setupToolbar();
         setupDatePicker();
         loadCategoriesAndPayments();
+        applyPrefillIfAny();
         checkEditMode();
     }
 
@@ -87,12 +104,71 @@ public class AddEditIncomeActivity extends AppCompatActivity {
         btnSave = findViewById(R.id.btn_save_income);
         btnCancel = findViewById(R.id.btn_cancel_income);
         btnDelete = findViewById(R.id.btn_delete_income);
+        tvReceiptStatus = findViewById(R.id.tv_income_receipt_status);
+        btnAttachReceipt = findViewById(R.id.btn_attach_income_receipt);
+        btnViewReceipt = findViewById(R.id.btn_view_income_receipt);
+        btnRemoveReceipt = findViewById(R.id.btn_remove_income_receipt);
 
         tvCurrencyPrefix.setText(prefManager.getCurrencySymbol());
         tvSelectedDate.setText(DateUtils.formatDate(selectedDateMillis));
 
         btnCancel.setOnClickListener(v -> finish());
         btnSave.setOnClickListener(v -> validateAndSave());
+        btnAttachReceipt.setOnClickListener(v -> pickReceiptLauncher.launch("image/*"));
+        btnViewReceipt.setOnClickListener(v -> ReceiptStorageHelper.openReceipt(this, receiptPath));
+        btnRemoveReceipt.setOnClickListener(v -> {
+            ReceiptStorageHelper.deleteReceiptFile(receiptPath);
+            receiptPath = null;
+            updateReceiptUi();
+        });
+        updateReceiptUi();
+    }
+
+    private void applyPrefillIfAny() {
+        Intent intent = getIntent();
+        if (intent == null || intent.hasExtra(EXTRA_INCOME_ID)) return;
+        String preName = intent.getStringExtra("extra_prefill_name");
+        double preAmount = intent.getDoubleExtra("extra_prefill_amount", 0.0);
+        String prePayment = intent.getStringExtra("extra_prefill_payment");
+        if (preName != null && !preName.trim().isEmpty()) {
+            etName.setText(preName.trim());
+        }
+        if (preAmount > 0) {
+            etAmount.setText(String.valueOf(preAmount));
+        }
+        if (prePayment != null && !prePayment.trim().isEmpty()) {
+            selectedPaymentMethod = prePayment.trim();
+            ensureChipSelected(chipGroupPayment, selectedPaymentMethod);
+        }
+    }
+
+    private void handlePickedReceipt(Uri uri) {
+        if (uri == null) return;
+        btnAttachReceipt.setEnabled(false);
+        Executors.newSingleThreadExecutor().execute(() -> {
+            String saved = ReceiptStorageHelper.saveReceiptFromUri(getApplicationContext(), uri);
+            runOnUiThread(() -> {
+                btnAttachReceipt.setEnabled(true);
+                if (saved != null) {
+                    if (receiptPath != null && !receiptPath.equals(saved)) {
+                        ReceiptStorageHelper.deleteReceiptFile(receiptPath);
+                    }
+                    receiptPath = saved;
+                    updateReceiptUi();
+                    Toast.makeText(this, R.string.receipt_attached_toast, Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, R.string.receipt_attach_failed, Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private void updateReceiptUi() {
+        boolean hasReceipt = receiptPath != null && !receiptPath.trim().isEmpty();
+        tvReceiptStatus.setText(hasReceipt ? R.string.receipt_attached_label : R.string.receipt_none_attached);
+        btnViewReceipt.setVisibility(hasReceipt ? View.VISIBLE : View.GONE);
+        btnRemoveReceipt.setVisibility(hasReceipt ? View.VISIBLE : View.GONE);
+        btnAttachReceipt.setText(hasReceipt ? R.string.receipt_change : R.string.receipt_attach);
     }
 
     private void setupToolbar() {
@@ -239,6 +315,8 @@ public class AddEditIncomeActivity extends AppCompatActivity {
                         if (income.getNotes() != null) {
                             etNotes.setText(income.getNotes());
                         }
+                        receiptPath = income.getReceiptUri();
+                        updateReceiptUi();
                         selectedDateMillis = income.getDate();
                         tvSelectedDate.setText(DateUtils.formatDate(selectedDateMillis));
                         selectedCategory = income.getCategory() != null ? income.getCategory() : "Salary";
@@ -306,6 +384,7 @@ public class AddEditIncomeActivity extends AppCompatActivity {
             currentIncome.setPaymentMethod(selectedPaymentMethod);
             currentIncome.setDate(selectedDateMillis);
             currentIncome.setNotes(notes);
+            currentIncome.setReceiptUri(receiptPath);
 
             viewModel.updateIncome(currentIncome, rows -> {
                 Toast.makeText(this, R.string.msg_income_updated, Toast.LENGTH_SHORT).show();
@@ -313,6 +392,7 @@ public class AddEditIncomeActivity extends AppCompatActivity {
             });
         } else {
             Income income = new Income(name, amount, selectedCategory, selectedPaymentMethod, selectedDateMillis, notes);
+            income.setReceiptUri(receiptPath);
             viewModel.insertIncome(income, id -> {
                 Toast.makeText(this, R.string.msg_income_saved, Toast.LENGTH_SHORT).show();
                 finish();
@@ -325,6 +405,9 @@ public class AddEditIncomeActivity extends AppCompatActivity {
                 .setTitle(R.string.dialog_delete_income_title)
                 .setMessage("Are you sure you want to delete this income entry?")
                 .setPositiveButton(R.string.action_delete, (dialog, which) -> {
+                    if (currentIncome != null) {
+                        ReceiptStorageHelper.deleteReceiptFile(currentIncome.getReceiptUri());
+                    }
                     viewModel.deleteIncome(editingIncomeId, rows -> {
                         Toast.makeText(this, R.string.msg_income_deleted, Toast.LENGTH_SHORT).show();
                         finish();

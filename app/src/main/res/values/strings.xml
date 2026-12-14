@@ -316,4 +316,117 @@
         <p><b>4. Support</b><br/>
         Questions or feedback: <a href="mailto:njagtap872@gmail.com">njagtap872@gmail.com</a></p>
     ]]></string>
+
+    <!-- Common & Safe-to-Spend & Widget -->
+    <string name="safe_daily_spend_fmt">Safe to spend today: %1$s / day (%2$d days left)</string>
+    <string name="safe_daily_spend_exceeded">Monthly budget reached • Keep today\'s spending minimal</string>
+    <string name="tracker_udhar">Udhar / Split</string>
+    <string name="tracker_goals">Goals</string>
+    <string name="tracker_bills">Bills &amp; EMI</string>
+    <string name="widget_btn_expense">- Expense</string>
+    <string name="widget_btn_income">+ Income</string>
+
+    <!-- Receipt Attachments -->
+    <string name="receipt_none_attached">No receipt photo attached</string>
+    <string name="receipt_attached_label">Receipt photo attached</string>
+    <string name="receipt_attach">Attach</string>
+    <string name="receipt_change">Change</string>
+    <string name="receipt_view">View</string>
+    <string name="receipt_remove">Remove</string>
+    <string name="receipt_attached_toast">Receipt image attached</string>
+    <string name="receipt_attach_failed">Could not attach receipt image</string>
+
+    <!-- Notification Channels & Reminders -->
+    <string name="bill_reminder_channel">Bill &amp; EMI Reminders</string>
+    <string name="bill_reminder_channel_desc">Upcoming recurring bill and EMI due reminders</string>
+    <string name="bill_reminder_title">Upcoming Bill: %1$s</string>
+    <string name="upi_detect_channel">UPI Payment Quick-Add</string>
+    <string name="upi_detect_channel_desc">One-tap prompts when a UPI or bank payment alert arrives</string>
+
+    <!-- Analytics Smart Insights & Wallets -->
+    <string name="analytics_smart_insights">Smart Period Insights</string>
+    <string name="analytics_insights_loading">Analyzing your cash flow…</string>
+    <string name="analytics_insight_cashflow">Income: %1$s • Expense: %2$s • Net: %3$s</string>
+    <string name="analytics_insight_spend_up">Total spending is up %1$.1f%% compared to the previous period.</string>
+    <string name="analytics_insight_spend_down">Total spending is down %1$.1f%% compared to the previous period.</string>
+    <string name="analytics_insight_cat_up">Biggest increase in %1$s (+%2$s).</string>
+    <string name="analytics_insight_cat_down">Biggest reduction in %1$s (-%2$s).</string>
+    <string name="analytics_wallets_title">Accounts &amp; Payment Wallets</string>
+    <string name="analytics_wallets_empty">No payment method activity in this period</string>
+
+    <!-- Custom Categories Manager -->
+    <string name="manage_categories_title">Manage Categories</string>
+    <string name="manage_categories_desc">Create or remove custom expense and income categories</string>
+    <string name="manage_categories_empty">No categories available</string>
+    <string name="manage_categories_add">Add Category</string>
+    <string name="manage_categories_add_expense">New Expense Category</string>
+    <string name="manage_categories_add_income">New Income Category</string>
+    <string name="manage_categories_default">Default category</string>
+    <string name="manage_categories_custom">Custom category</string>
+    <string name="manage_categories_name_hint">Category Name</string>
+    <string name="manage_categories_color_label">Accent Color</string>
+    <string name="color_emerald">Emerald</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_rose">Rose</string>
+    <string name="color_teal">Teal</string>
+    <string name="manage_categories_error_name">Please enter a category name</string>
+    <string name="manage_categories_added">Category added</string>
+    <string name="manage_categories_duplicate">Category already exists</string>
+    <string name="manage_categories_delete_title">Delete Category</string>
+    <string name="manage_categories_delete_confirm">Delete custom category \"%1$s\"?</string>
+
+    <!-- Udhar / Lend & Borrow Tracker -->
+    <string name="udhar_title">Udhar &amp; Split Tracker</string>
+    <string name="udhar_pref_desc">Track money lent to friends or owed to others</string>
+    <string name="udhar_to_receive">To Receive</string>
+    <string name="udhar_to_pay">To Pay</string>
+    <string name="udhar_pending">Pending</string>
+    <string name="udhar_settled">Settled</string>
+    <string name="udhar_add">Add Udhar Entry</string>
+    <string name="udhar_edit">Edit Udhar Entry</string>
+    <string name="udhar_type_lend">I Lent / To Receive</string>
+    <string name="udhar_type_borrow">I Borrowed / To Pay</string>
+    <string name="udhar_person_hint">Person or Group Name</string>
+    <string name="udhar_badge_receive">Receive</string>
+    <string name="udhar_badge_pay">Pay</string>
+    <string name="udhar_mark_settled">Mark Settled</string>
+    <string name="udhar_reopen">Reopen</string>
+    <string name="udhar_empty_title">No Udhar Balances</string>
+    <string name="udhar_empty_desc">Tap + to track money you lent or owe.</string>
+
+    <!-- Savings Goals -->
+    <string name="savings_goals_title">Savings Goals</string>
+    <string name="goals_title">Savings Goals</string>
+    <string name="goals_pref_desc">Save towards phone, travel, emergency fund &amp; more</string>
+    <string name="savings_total_saved">Total Saved Across All Goals</string>
+    <string name="goal_add">New Savings Goal</string>
+    <string name="goal_edit">Edit Savings Goal</string>
+    <string name="goal_name_hint">Goal Name (e.g., Emergency Fund)</string>
+    <string name="goal_target_hint">Target Amount</string>
+    <string name="goal_initial_saved_hint">Already Saved (Optional)</string>
+    <string name="goal_add_savings">+ Add Savings</string>
+    <string name="goal_completed">Goal Reached!</string>
+    <string name="goals_empty_title">No Savings Goals Yet</string>
+    <string name="goals_empty_desc">Tap + to create your first savings milestone.</string>
+
+    <!-- UPI Auto-Detect & Languages -->
+    <string name="upi_autodetect_title">UPI Alert Quick-Add</string>
+    <string name="upi_autodetect_on">Active • Tap payment alerts to save in 1 tap</string>
+    <string name="upi_autodetect_off">Off • Optional notification listener (no SMS permission)</string>
+    <string name="upi_autodetect_needs_access">Waiting for Notification Access permission</string>
+    <string name="upi_autodetect_disclosure">When enabled, Smart Expense reads incoming payment notifications locally on your device (without SMS access) and shows a 1-tap Quick-Add prompt. Your notification content is never uploaded to any server.</string>
+    <string name="upi_listener_granted">Notification Access: Granted</string>
+    <string name="upi_listener_not_granted">Notification Access: Not granted yet</string>
+    <string name="upi_disable">Turn Off</string>
+    <string name="upi_grant_access">Open Access Settings</string>
+    <string name="upi_enable_and_grant">Enable</string>
+    <string name="upi_settings_unavailable">Open System Settings &gt; Notification Access to grant permission.</string>
+    <string name="pref_language_title">App Language</string>
+
+    <!-- In-App Play Store Review -->
+    <string name="rate_app_title">Enjoying Smart Expense?</string>
+    <string name="rate_app_message">If Smart Expense helps you stay on top of your budget, please take a moment to rate us on Google Play.</string>
+    <string name="rate_now">Rate Now</string>
 </resources>

@@ -18,13 +18,17 @@ import com.smartexpense.R;
 import com.smartexpense.adapters.CategorySummaryAdapter;
 import com.smartexpense.models.CategorySummary;
 import com.smartexpense.models.MonthlyComparison;
+import com.smartexpense.repositories.ExpenseRepository;
 import com.smartexpense.utils.CurrencyHelper;
 import com.smartexpense.utils.DateUtils;
 import com.smartexpense.viewmodels.ExpenseViewModel;
 import com.smartexpense.viewmodels.ExpenseViewModelFactory;
 import com.smartexpense.views.BarChartView;
 import com.smartexpense.views.DonutPieChartView;
+import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 public class AnalyticsFragment extends Fragment {
 
@@ -38,6 +42,8 @@ public class AnalyticsFragment extends Fragment {
     private TextView tvTxCount;
     private ImageView ivComparisonTrend;
     private TextView tvComparisonText;
+    private TextView tvSmartInsights;
+    private TextView tvPaymentWalletsSummary;
     private BarChartView barChartView;
     private DonutPieChartView donutChartView;
     private RecyclerView rvCategories;
@@ -80,6 +86,8 @@ public class AnalyticsFragment extends Fragment {
         tvTxCount = view.findViewById(R.id.tv_stat_tx_count);
         ivComparisonTrend = view.findViewById(R.id.iv_comparison_trend);
         tvComparisonText = view.findViewById(R.id.tv_comparison_text);
+        tvSmartInsights = view.findViewById(R.id.tv_smart_insights);
+        tvPaymentWalletsSummary = view.findViewById(R.id.tv_payment_wallets_summary);
         barChartView = view.findViewById(R.id.view_bar_chart);
         donutChartView = view.findViewById(R.id.view_donut_chart);
         rvCategories = view.findViewById(R.id.rv_analytics_categories);
@@ -153,9 +161,79 @@ public class AnalyticsFragment extends Fragment {
             // Category breakdown list
             categorySummaryAdapter.setSummaries(result.summaries);
 
-            // Monthly comparison
+            // Monthly comparison & Smart insights & Payment wallets
             updateMonthlyComparison(result.monthlyComparison);
+            updateSmartInsights(result);
+            updateWalletsSummary(result);
         });
+    }
+
+    private void updateSmartInsights(ExpenseRepository.AnalyticsResult result) {
+        if (tvSmartInsights == null) return;
+        StringBuilder sb = new StringBuilder();
+
+        String expStr = CurrencyHelper.formatAmount(requireContext(), result.totalSpent);
+        String incStr = CurrencyHelper.formatAmount(requireContext(), result.totalIncome);
+        String netStr = CurrencyHelper.formatAmount(requireContext(), Math.abs(result.netBalance));
+        String netPrefix = result.netBalance >= 0 ? "+" : "-";
+        sb.append(getString(R.string.analytics_insight_cashflow, incStr, expStr, netPrefix + netStr));
+
+        if (result.previousPeriodIncome > 0 || result.monthlyComparison != null) {
+            double prevSpent = result.monthlyComparison != null ? result.monthlyComparison.getPreviousMonthTotal() : 0.0;
+            if (prevSpent > 0) {
+                double pct = ((result.totalSpent - prevSpent) / prevSpent) * 100.0;
+                if (pct > 1.0) {
+                    sb.append("\n• ").append(getString(R.string.analytics_insight_spend_up, pct));
+                } else if (pct < -1.0) {
+                    sb.append("\n• ").append(getString(R.string.analytics_insight_spend_down, Math.abs(pct)));
+                }
+            }
+        }
+
+        if (result.summaries != null && !result.summaries.isEmpty() && result.previousCategoryTotals != null) {
+            String topMover = null;
+            double maxDelta = 0.0;
+            for (CategorySummary s : result.summaries) {
+                double prev = result.previousCategoryTotals.getOrDefault(s.getCategory(), 0.0);
+                double delta = s.getTotalAmount() - prev;
+                if (prev > 0 && Math.abs(delta) > Math.abs(maxDelta)) {
+                    maxDelta = delta;
+                    topMover = s.getCategory();
+                }
+            }
+            if (topMover != null && Math.abs(maxDelta) > 0.01) {
+                String dStr = CurrencyHelper.formatAmount(requireContext(), Math.abs(maxDelta));
+                sb.append("\n• ").append(maxDelta > 0
+                        ? getString(R.string.analytics_insight_cat_up, topMover, dStr)
+                        : getString(R.string.analytics_insight_cat_down, topMover, dStr));
+            }
+        }
+
+        tvSmartInsights.setText(sb.toString());
+    }
+
+    private void updateWalletsSummary(ExpenseRepository.AnalyticsResult result) {
+        if (tvPaymentWalletsSummary == null) return;
+        Set<String> methods = new LinkedHashSet<>();
+        if (result.paymentMethodSpending != null) methods.addAll(result.paymentMethodSpending.keySet());
+        if (result.paymentMethodIncome != null) methods.addAll(result.paymentMethodIncome.keySet());
+
+        if (methods.isEmpty()) {
+            tvPaymentWalletsSummary.setText(R.string.analytics_wallets_empty);
+            return;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        for (String method : methods) {
+            double out = result.paymentMethodSpending != null ? result.paymentMethodSpending.getOrDefault(method, 0.0) : 0.0;
+            double in = result.paymentMethodIncome != null ? result.paymentMethodIncome.getOrDefault(method, 0.0) : 0.0;
+            if (sb.length() > 0) sb.append("\n");
+            sb.append(String.format(Locale.getDefault(), "%s:  -%s   |   +%s",
+                    method,
+                    CurrencyHelper.formatAmount(requireContext(), out),
+                    CurrencyHelper.formatAmount(requireContext(), in)));
+        }
+        tvPaymentWalletsSummary.setText(sb.toString());
     }
 
     private void updateMonthlyComparison(MonthlyComparison comparison) {

@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Smart Expense</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">होम</string>
+    <string name="nav_history">इतिहास</string>
+    <string name="nav_analytics">विश्लेषण</string>
+    <string name="nav_settings">सेटिंग्स</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">डैशबोर्ड</string>
+    <string name="monthly_spending">इस महीने का कुल खर्च</string>
+    <string name="today_spending">आज का खर्च</string>
+    <string name="monthly_budget">मासिक बजट</string>
+    <string name="remaining_budget">शेष राशि</string>
+    <string name="budget_used">%1$d%% उपयोग</string>
+    <string name="recent_transactions">हाल के लेनदेन</string>
+    <string name="view_all">सभी देखें</string>
+    <string name="category_breakdown">शीर्ष श्रेणियां</string>
+    <string name="quick_add">खर्च जोड़ें</string>
+    <string name="no_recent_expenses">कोई हालिया खर्च नहीं मिला</string>
+    <string name="tap_to_add">पहला खर्च जोड़ने के लिए + पर टैप करें</string>
+    <string name="safe_daily_spend_fmt">आज की सुरक्षित सीमा: %1$s / दिन (%2$d दिन शेष)</string>
+    <string name="safe_daily_spend_exceeded">मासिक बजट पूरा हुआ • आज खर्च सीमित रखें</string>
+    <string name="tracker_udhar">उधार / हिसाब</string>
+    <string name="tracker_goals">बचत लक्ष्य</string>
+    <string name="tracker_bills">बिल और EMI</string>
+
+    <!-- Add/Edit Expense & Income -->
+    <string name="add_expense_title">नया खर्च</string>
+    <string name="edit_expense_title">खर्च संपादित करें</string>
+    <string name="label_expense_name">खर्च का नाम</string>
+    <string name="label_amount">राशि</string>
+    <string name="label_category">श्रेणी</string>
+    <string name="label_payment_method">भुगतान माध्यम</string>
+    <string name="label_date">तारीख</string>
+    <string name="label_notes">नोट्स (वैकल्पिक)</string>
+    <string name="action_save">खर्च सहेजें</string>
+    <string name="action_cancel">रद्द करें</string>
+    <string name="action_update">खर्च अपडेट करें</string>
+    <string name="action_delete">हटाएं</string>
+    <string name="action_edit">संपादित करें</string>
+    <string name="btn_save">सहेजें</string>
+    <string name="btn_quick_add">- खर्च</string>
+    <string name="widget_btn_expense">- खर्च</string>
+    <string name="widget_btn_income">+ आय</string>
+
+    <!-- Receipts -->
+    <string name="receipt_none_attached">कोई रसीद फोटो संलग्न नहीं</string>
+    <string name="receipt_attached_label">रसीद फोटो संलग्न है</string>
+    <string name="receipt_attach">संलग्न करें</string>
+    <string name="receipt_change">बदलें</string>
+    <string name="receipt_view">देखें</string>
+    <string name="receipt_remove">हटाएं</string>
+    <string name="receipt_attached_toast">रसीद फोटो संलग्न हो गई</string>
+    <string name="receipt_attach_failed">रसीद फोटो संलग्न नहीं हो सकी</string>
+
+    <!-- History & Analytics -->
+    <string name="history_title">लेनदेन इतिहास</string>
+    <string name="search_hint">लेनदेन खोजें…</string>
+    <string name="filter_all">सभी</string>
+    <string name="filter_expenses">खर्च</string>
+    <string name="filter_income">आय</string>
+    <string name="filter_today">आज</string>
+    <string name="filter_this_week">इस सप्ताह</string>
+    <string name="filter_this_month">इस महीने</string>
+    <string name="filter_custom">कस्टम</string>
+    <string name="analytics_title">खर्च विश्लेषण</string>
+    <string name="timeframe_week">इस सप्ताह</string>
+    <string name="timeframe_month">इस महीने</string>
+    <string name="timeframe_year">इस वर्ष</string>
+    <string name="timeframe_all">सभी समय</string>
+    <string name="stat_total_spend">कुल खर्च</string>
+    <string name="stat_daily_avg">दैनिक औसत</string>
+    <string name="stat_highest_cat">शीर्ष श्रेणी</string>
+    <string name="stat_tx_count">कुल लेनदेन</string>
+    <string name="spending_trends">खर्च का रुझान</string>
+    <string name="category_distribution">श्रेणी विभाजन</string>
+    <string name="monthly_comparison">मासिक तुलना</string>
+    <string name="analytics_smart_insights">स्मार्ट विश्लेषण</string>
+    <string name="analytics_wallets_title">खाते और पेमेंट वॉलेट्स</string>
+
+    <!-- Categories, Udhar, Goals & Settings -->
+    <string name="manage_categories_title">श्रेणियां प्रबंधित करें</string>
+    <string name="manage_categories_desc">कस्टम खर्च और आय श्रेणियां जोड़ें या हटाएं</string>
+    <string name="manage_categories_add">श्रेणी जोड़ें</string>
+    <string name="manage_categories_add_expense">नई खर्च श्रेणी</string>
+    <string name="manage_categories_add_income">नई आय श्रेणी</string>
+    <string name="manage_categories_default">डिफ़ॉल्ट श्रेणी</string>
+    <string name="manage_categories_custom">कस्टम श्रेणी</string>
+    <string name="udhar_title">उधार और हिसाब ट्रैकर</string>
+    <string name="udhar_pref_desc">दोस्तों को दिए या बकाया पैसे का हिसाब रखें</string>
+    <string name="udhar_to_receive">लेना बाकी</string>
+    <string name="udhar_to_pay">देना बाकी</string>
+    <string name="udhar_pending">बकाया</string>
+    <string name="udhar_settled">निपटारा हुआ</string>
+    <string name="udhar_add">उधार प्रविष्टि जोड़ें</string>
+    <string name="udhar_edit">उधार प्रविष्टि संपादित करें</string>
+    <string name="udhar_type_lend">मैंने दिए / लेने हैं</string>
+    <string name="udhar_type_borrow">मैंने लिए / देने हैं</string>
+    <string name="udhar_mark_settled">निपटारा चिह्नित करें</string>
+    <string name="udhar_reopen">फिर से खोलें</string>
+    <string name="savings_goals_title">बचत लक्ष्य</string>
+    <string name="goals_title">बचत लक्ष्य</string>
+    <string name="goals_pref_desc">फ़ोन, यात्रा या आपातकालीन निधि के लिए बचत करें</string>
+    <string name="savings_total_saved">कुल बचत</string>
+    <string name="goal_add">नया बचत लक्ष्य</string>
+    <string name="goal_edit">बचत लक्ष्य संपादित करें</string>
+    <string name="goal_add_savings">+ बचत जोड़ें</string>
+    <string name="goal_completed">लक्ष्य पूरा हुआ!</string>
+    <string name="upi_autodetect_title">UPI अलर्ट क्विक-ऐड</string>
+    <string name="pref_language_title">ऐप भाषा</string>
+    <string name="set_monthly_budget">मासिक बजट सेट करें</string>
+    <string name="category_budgets">श्रेणी बजट</string>
+    <string name="pref_dark_mode">ऐप थीम</string>
+    <string name="rate_app_title">क्या आपको Smart Expense पसंद आ रहा है?</string>
+    <string name="rate_app_message">यदि Smart Expense आपके बजट को संभालने में मदद कर रहा है, तो कृपया Google Play पर रेटिंग दें।</string>
+    <string name="rate_now">अभी रेट करें</string>
+</resources>

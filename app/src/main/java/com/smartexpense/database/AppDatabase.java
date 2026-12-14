@@ -9,10 +9,12 @@ import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 import com.smartexpense.models.Category;
 import com.smartexpense.models.CategoryBudget;
+import com.smartexpense.models.DebtRecord;
 import com.smartexpense.models.Expense;
 import com.smartexpense.models.Income;
 import com.smartexpense.models.PaymentMethod;
 import com.smartexpense.models.RecurringTransaction;
+import com.smartexpense.models.SavingsGoal;
 import com.smartexpense.models.SyncQueueItem;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,9 +28,11 @@ import java.util.concurrent.Executors;
                 Category.class,
                 PaymentMethod.class,
                 RecurringTransaction.class,
-                SyncQueueItem.class
+                SyncQueueItem.class,
+                DebtRecord.class,
+                SavingsGoal.class
         },
-        version = 2,
+        version = 3,
         exportSchema = false
 )
 public abstract class AppDatabase extends RoomDatabase {
@@ -43,6 +47,8 @@ public abstract class AppDatabase extends RoomDatabase {
     public abstract PaymentMethodDao paymentMethodDao();
     public abstract RecurringTransactionDao recurringTransactionDao();
     public abstract SyncQueueDao syncQueueDao();
+    public abstract DebtDao debtDao();
+    public abstract SavingsGoalDao savingsGoalDao();
 
     /**
      * Migration from Version 1 (SQLiteOpenHelper) to Version 2 (Room)
@@ -137,6 +143,41 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    /**
+     * Migration from Version 2 to Version 3:
+     * Adds Udhar/Split Debt Tracker ('debt_records') and Savings Goals ('savings_goals') tables.
+     */
+    public static final Migration MIGRATION_2_3 = new Migration(2, 3) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS debt_records (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "person_name TEXT, " +
+                    "amount REAL NOT NULL, " +
+                    "type TEXT, " +
+                    "note TEXT, " +
+                    "due_date INTEGER NOT NULL DEFAULT 0, " +
+                    "created_at INTEGER NOT NULL, " +
+                    "settled INTEGER NOT NULL DEFAULT 0, " +
+                    "settled_at INTEGER NOT NULL DEFAULT 0, " +
+                    "user_id TEXT, " +
+                    "sync_id TEXT);");
+            database.execSQL("CREATE INDEX IF NOT EXISTS idx_debt_user ON debt_records(user_id);");
+            database.execSQL("CREATE INDEX IF NOT EXISTS idx_debt_settled ON debt_records(settled);");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS savings_goals (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "title TEXT, " +
+                    "target_amount REAL NOT NULL, " +
+                    "saved_amount REAL NOT NULL DEFAULT 0, " +
+                    "target_date INTEGER NOT NULL DEFAULT 0, " +
+                    "created_at INTEGER NOT NULL, " +
+                    "user_id TEXT, " +
+                    "sync_id TEXT);");
+            database.execSQL("CREATE INDEX IF NOT EXISTS idx_goals_user ON savings_goals(user_id);");
+        }
+    };
+
     public static AppDatabase getInstance(Context context) {
         if (INSTANCE == null) {
             synchronized (AppDatabase.class) {
@@ -146,7 +187,7 @@ public abstract class AppDatabase extends RoomDatabase {
                             AppDatabase.class,
                             DATABASE_NAME
                     )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigrationOnDowngrade()
                     .addCallback(new Callback() {
                         @Override

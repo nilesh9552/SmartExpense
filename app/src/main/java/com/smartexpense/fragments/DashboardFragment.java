@@ -21,14 +21,19 @@ import com.smartexpense.R;
 import com.smartexpense.activities.AddEditExpenseActivity;
 import com.smartexpense.activities.AddEditIncomeActivity;
 import com.smartexpense.activities.MainActivity;
+import com.smartexpense.activities.RecurringTransactionsActivity;
+import com.smartexpense.activities.SavingsGoalsActivity;
+import com.smartexpense.activities.UdharActivity;
 import com.smartexpense.adapters.CategorySummaryAdapter;
 import com.smartexpense.adapters.ExpenseAdapter;
 import com.smartexpense.models.Expense;
 import com.smartexpense.utils.CurrencyHelper;
 import com.smartexpense.utils.DateUtils;
 import com.smartexpense.utils.PreferenceManager;
+import com.smartexpense.utils.ReviewPromptHelper;
 import com.smartexpense.viewmodels.ExpenseViewModel;
 import com.smartexpense.viewmodels.ExpenseViewModelFactory;
+import java.util.Calendar;
 
 public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpenseClickListener {
 
@@ -45,9 +50,13 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
     private ProgressBar pbMonthlyBudget;
     private TextView tvRemainingBudget;
     private TextView tvBudgetStatusPill;
+    private TextView tvSafeDailySpend;
     private TextView tvTodaySpent;
     private MaterialCardView cardQuickAdd;
     private MaterialCardView cardQuickAddIncome;
+    private MaterialCardView cardTrackerUdhar;
+    private MaterialCardView cardTrackerGoals;
+    private MaterialCardView cardTrackerRecurring;
     private TextView btnViewAll;
     private TextView tvEmptyCategories;
     private LinearLayout layoutEmptyRecent;
@@ -74,6 +83,9 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
         initViews(view);
         setupRecyclerViews();
         observeViewModel();
+        if (isAdded()) {
+            ReviewPromptHelper.maybePromptForReview(requireActivity());
+        }
     }
 
     @Override
@@ -107,9 +119,13 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
         pbMonthlyBudget = view.findViewById(R.id.pb_monthly_budget);
         tvRemainingBudget = view.findViewById(R.id.tv_remaining_budget);
         tvBudgetStatusPill = view.findViewById(R.id.tv_budget_status_pill);
+        tvSafeDailySpend = view.findViewById(R.id.tv_safe_daily_spend);
         tvTodaySpent = view.findViewById(R.id.tv_today_spent);
         cardQuickAdd = view.findViewById(R.id.card_quick_add);
         cardQuickAddIncome = view.findViewById(R.id.card_quick_add_income);
+        cardTrackerUdhar = view.findViewById(R.id.card_tracker_udhar);
+        cardTrackerGoals = view.findViewById(R.id.card_tracker_goals);
+        cardTrackerRecurring = view.findViewById(R.id.card_tracker_recurring);
         btnViewAll = view.findViewById(R.id.btn_view_all_history);
         tvEmptyCategories = view.findViewById(R.id.tv_empty_categories);
         layoutEmptyRecent = view.findViewById(R.id.layout_empty_recent);
@@ -128,6 +144,13 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
             Intent intent = new Intent(requireActivity(), AddEditIncomeActivity.class);
             startActivity(intent);
         });
+
+        cardTrackerUdhar.setOnClickListener(v ->
+                startActivity(new Intent(requireActivity(), UdharActivity.class)));
+        cardTrackerGoals.setOnClickListener(v ->
+                startActivity(new Intent(requireActivity(), SavingsGoalsActivity.class)));
+        cardTrackerRecurring.setOnClickListener(v ->
+                startActivity(new Intent(requireActivity(), RecurringTransactionsActivity.class)));
 
         btnViewAll.setOnClickListener(v -> {
             if (getActivity() instanceof MainActivity) {
@@ -190,18 +213,30 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
                         tvBudgetStatusPill.setText("On Track");
                         tvBudgetStatusPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_good));
                     }
+
+                    int daysLeft = getRemainingDaysInMonthInclusive();
+                    double safePerDay = computeSafeDailyLimit(remaining, daysLeft);
+                    tvSafeDailySpend.setVisibility(View.VISIBLE);
+                    tvSafeDailySpend.setTextColor(ContextCompat.getColor(requireContext(), R.color.primary));
+                    tvSafeDailySpend.setText(getString(R.string.safe_daily_spend_fmt,
+                            CurrencyHelper.formatAmount(requireContext(), safePerDay), daysLeft));
                 } else {
                     tvRemainingBudget.setText("-" + CurrencyHelper.formatAmount(requireContext(), Math.abs(remaining)));
                     tvRemainingBudget.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_danger));
 
                     tvBudgetStatusPill.setText("Exceeded!");
                     tvBudgetStatusPill.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_danger));
+
+                    tvSafeDailySpend.setVisibility(View.VISIBLE);
+                    tvSafeDailySpend.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_danger));
+                    tvSafeDailySpend.setText(R.string.safe_daily_spend_exceeded);
                 }
             } else {
                 pbMonthlyBudget.setProgress(0);
                 tvBudgetPercent.setText("No budget set");
                 tvRemainingBudget.setText("—");
                 tvBudgetStatusPill.setText("No Limit");
+                tvSafeDailySpend.setVisibility(View.GONE);
             }
         });
 
@@ -228,6 +263,18 @@ public class DashboardFragment extends Fragment implements ExpenseAdapter.OnExpe
                 rvRecentExpenses.setVisibility(View.GONE);
             }
         });
+    }
+
+    public static double computeSafeDailyLimit(double remainingBudget, int remainingDaysInclusive) {
+        if (remainingBudget <= 0 || remainingDaysInclusive <= 0) return 0.0;
+        return remainingBudget / remainingDaysInclusive;
+    }
+
+    private int getRemainingDaysInMonthInclusive() {
+        Calendar cal = Calendar.getInstance();
+        int maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
+        int today = cal.get(Calendar.DAY_OF_MONTH);
+        return Math.max(1, maxDay - today + 1);
     }
 
     @Override

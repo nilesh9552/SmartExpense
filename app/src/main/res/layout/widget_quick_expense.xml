@@ -26,14 +26,28 @@
         <Button
             android:id="@+id/btn_widget_quick_add"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
+            android:layout_height="34dp"
             android:background="@drawable/bg_badge"
             android:minWidth="0dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="@string/btn_quick_add"
-            android:textColor="@color/primary"
-            android:textSize="12sp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/widget_btn_expense"
+            android:textColor="@color/status_danger"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btn_widget_quick_income"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_badge"
+            android:minWidth="0dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/widget_btn_income"
+            android:textColor="@color/status_good"
+            android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 

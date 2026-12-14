@@ -1,11 +1,16 @@
 package com.smartexpense;
 
+import com.smartexpense.fragments.DashboardFragment;
 import com.smartexpense.models.AdminDashboardMetrics;
+import com.smartexpense.models.Category;
+import com.smartexpense.models.DebtRecord;
 import com.smartexpense.models.Expense;
 import com.smartexpense.models.HistoryItem;
 import com.smartexpense.models.Income;
+import com.smartexpense.models.SavingsGoal;
 import com.smartexpense.models.UserProfile;
 import com.smartexpense.sync.FirebaseSyncManager;
+import com.smartexpense.utils.UpiNotificationParser;
 import com.smartexpense.utils.ValidationUtils;
 import java.util.Map;
 import org.junit.Test;
@@ -138,5 +143,57 @@ public class AuthAndCloudSyncTest {
         assertEquals("Salary", incItem.getName());
         assertEquals(50000.0, incItem.getAmount(), 0.001);
         assertEquals(20L, incItem.getId());
+    }
+
+    @Test
+    public void testUpiNotificationParser() {
+        UpiNotificationParser.ParsedTransaction expense = UpiNotificationParser.parse(
+                "GPay",
+                "Paid ₹245.50 to Swiggy via UPI"
+        );
+        assertNotNull(expense);
+        assertFalse(expense.isIncome);
+        assertEquals(245.50, expense.amount, 0.001);
+        assertEquals("Swiggy", expense.title);
+
+        UpiNotificationParser.ParsedTransaction income = UpiNotificationParser.parse(
+                "PhonePe",
+                "Received Rs. 1,500 from Rahul via UPI"
+        );
+        assertNotNull(income);
+        assertTrue(income.isIncome);
+        assertEquals(1500.0, income.amount, 0.001);
+        assertEquals("Rahul", income.title);
+
+        assertNull(UpiNotificationParser.parse("Bank OTP", "Your OTP for ₹500 is 123456"));
+        assertNull(UpiNotificationParser.parse("Promo", "Win ₹1000 cashback up to 50%"));
+    }
+
+    @Test
+    public void testDebtRecordAndSavingsGoalCalculations() {
+        DebtRecord lend = new DebtRecord("Amit", 1200.0, DebtRecord.TYPE_LEND, "Dinner split", 0L);
+        assertFalse(lend.isSettled());
+        assertEquals(DebtRecord.TYPE_LEND, lend.getType());
+
+        SavingsGoal goal = new SavingsGoal("Emergency Fund", 10000.0, 2500.0, 0L);
+        assertEquals(25, goal.getProgressPercentage());
+        assertEquals(7500.0, goal.getRemainingAmount(), 0.001);
+        assertFalse(goal.isCompleted());
+
+        goal.setSavedAmount(12000.0);
+        assertEquals(100, goal.getProgressPercentage());
+        assertEquals(0.0, goal.getRemainingAmount(), 0.001);
+        assertTrue(goal.isCompleted());
+    }
+
+    @Test
+    public void testSafeDailyLimitAndCategoryTypes() {
+        assertEquals(300.0, DashboardFragment.computeSafeDailyLimit(3000.0, 10), 0.001);
+        assertEquals(0.0, DashboardFragment.computeSafeDailyLimit(-50.0, 5), 0.001);
+        assertEquals(0.0, DashboardFragment.computeSafeDailyLimit(1000.0, 0), 0.001);
+
+        Category cat = new Category("Gym", Category.TYPE_EXPENSE, "#10B981", "ic_category", false);
+        assertEquals(Category.TYPE_EXPENSE, cat.getType());
+        assertFalse(cat.isDefault());
     }
 }

@@ -24,6 +24,10 @@ public class PreferenceManager {
     private static final String KEY_ADMIN_BACKEND_URL = "key_admin_backend_url";
     private static final String KEY_OTP_VERIFIED_UID = "key_otp_verified_uid";
     private static final String KEY_ADMIN_SESSION_UID = "key_admin_session_uid";
+    private static final String KEY_UPI_AUTO_DETECT = "key_upi_auto_detect";
+    private static final String KEY_TX_SAVED_COUNT = "key_tx_saved_count";
+    private static final String KEY_REVIEW_PROMPTED = "key_review_prompted";
+    private static final String KEY_LAST_BILL_REMINDER_DAY = "key_last_bill_reminder_day";
 
     public static final String DEFAULT_BACKEND_URL = "https://smart-expense-backend-1085680823356.asia-south1.run.app";
 
@@ -178,5 +182,37 @@ public class PreferenceManager {
 
     public void setFirstLaunchCompleted() {
         preferences.edit().putBoolean(KEY_FIRST_LAUNCH, false).apply();
+    }
+
+    public boolean isUpiAutoDetectEnabled() {
+        return preferences.getBoolean(KEY_UPI_AUTO_DETECT, false);
+    }
+
+    public void setUpiAutoDetectEnabled(boolean enabled) {
+        preferences.edit().putBoolean(KEY_UPI_AUTO_DETECT, enabled).apply();
+    }
+
+    public int getTransactionSavedCount() {
+        return preferences.getInt(KEY_TX_SAVED_COUNT, 0);
+    }
+
+    public void incrementTransactionSavedCount() {
+        preferences.edit().putInt(KEY_TX_SAVED_COUNT, getTransactionSavedCount() + 1).apply();
+    }
+
+    public boolean hasPromptedReview() {
+        return preferences.getBoolean(KEY_REVIEW_PROMPTED, false);
+    }
+
+    public void setReviewPrompted(boolean prompted) {
+        preferences.edit().putBoolean(KEY_REVIEW_PROMPTED, prompted).apply();
+    }
+
+    public String getLastBillReminderDay() {
+        return preferences.getString(KEY_LAST_BILL_REMINDER_DAY, "");
+    }
+
+    public void setLastBillReminderDay(String dayKey) {
+        preferences.edit().putString(KEY_LAST_BILL_REMINDER_DAY, dayKey != null ? dayKey : "").apply();
     }
 }

@@ -80,6 +80,7 @@ android {
     lint {
         checkReleaseBuilds true
         abortOnError true
+        disable 'MissingTranslation'
     }
 }
 
@@ -100,6 +101,9 @@ dependencies {
     // WorkManager for Recurring Transactions and Background Sync
     implementation 'androidx.work:work-runtime:2.9.0'
     implementation 'com.google.guava:guava:32.0.1-android'
+
+    // Google Play In-App Review
+    implementation 'com.google.android.play:review:2.0.2'
 
     // Firebase (Auth, Firestore, Analytics) and Google Sign In
     implementation platform('com.google.firebase:firebase-bom:35.2.0')

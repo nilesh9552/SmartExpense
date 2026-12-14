@@ -7,11 +7,13 @@ import androidx.lifecycle.LiveData;
 import com.smartexpense.models.Category;
 import com.smartexpense.models.CategoryBudget;
 import com.smartexpense.models.CategorySummary;
+import com.smartexpense.models.DebtRecord;
 import com.smartexpense.models.Expense;
 import com.smartexpense.models.HistoryItem;
 import com.smartexpense.models.Income;
 import com.smartexpense.models.PaymentMethod;
 import com.smartexpense.models.RecurringTransaction;
+import com.smartexpense.models.SavingsGoal;
 import com.smartexpense.repositories.ExpenseRepository;
 import java.util.List;
 
@@ -144,6 +146,42 @@ public class ExpenseViewModel extends AndroidViewModel {
 
     public void insertCategory(Category category, ExpenseRepository.RepositoryCallback<Long> callback) {
         repository.insertCategory(category, callback);
+    }
+
+    public void deleteCategory(long id, ExpenseRepository.RepositoryCallback<Integer> callback) {
+        repository.deleteCategory(id, callback);
+    }
+
+    public void getDebtRecords(ExpenseRepository.RepositoryCallback<List<DebtRecord>> callback) {
+        repository.getDebtRecords(callback);
+    }
+
+    public void insertDebt(DebtRecord record, ExpenseRepository.RepositoryCallback<Long> callback) {
+        repository.insertDebt(record, callback);
+    }
+
+    public void updateDebt(DebtRecord record, ExpenseRepository.RepositoryCallback<Integer> callback) {
+        repository.updateDebt(record, callback);
+    }
+
+    public void deleteDebt(long id, ExpenseRepository.RepositoryCallback<Integer> callback) {
+        repository.deleteDebt(id, callback);
+    }
+
+    public void getSavingsGoals(ExpenseRepository.RepositoryCallback<List<SavingsGoal>> callback) {
+        repository.getSavingsGoals(callback);
+    }
+
+    public void insertSavingsGoal(SavingsGoal goal, ExpenseRepository.RepositoryCallback<Long> callback) {
+        repository.insertSavingsGoal(goal, callback);
+    }
+
+    public void updateSavingsGoal(SavingsGoal goal, ExpenseRepository.RepositoryCallback<Integer> callback) {
+        repository.updateSavingsGoal(goal, callback);
+    }
+
+    public void deleteSavingsGoal(long id, ExpenseRepository.RepositoryCallback<Integer> callback) {
+        repository.deleteSavingsGoal(id, callback);
     }
 
     public void getPaymentMethods(ExpenseRepository.RepositoryCallback<List<PaymentMethod>> callback) {

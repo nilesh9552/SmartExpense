@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Smart Expense</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">मुख्यपृष्ठ</string>
+    <string name="nav_history">व्यवहार</string>
+    <string name="nav_analytics">विश्लेषण</string>
+    <string name="nav_settings">सेटिंग्ज</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">डॅशबोर्ड</string>
+    <string name="monthly_spending">या महिन्याचा एकूण खर्च</string>
+    <string name="today_spending">आजचा खर्च</string>
+    <string name="monthly_budget">मासिक बजेट</string>
+    <string name="remaining_budget">शिल्लक रक्कम</string>
+    <string name="budget_used">%1$d%% वापरले</string>
+    <string name="recent_transactions">अलीकडील व्यवहार</string>
+    <string name="view_all">सर्व पहा</string>
+    <string name="category_breakdown">प्रमुख श्रेणी</string>
+    <string name="quick_add">खर्च नोंदवा</string>
+    <string name="no_recent_expenses">अलीकडील खर्च सापडले नाहीत</string>
+    <string name="tap_to_add">पहिले खर्च नोंदवण्यासाठी + वर टॅप करा</string>
+    <string name="safe_daily_spend_fmt">आज सुरक्षित खर्च मर्यादा: %1$s / दिवस (%2$d दिवस शिल्लक)</string>
+    <string name="safe_daily_spend_exceeded">मासिक बजेट पूर्ण झाले • आज खर्च मर्यादित ठेवा</string>
+    <string name="tracker_udhar">उधार / हिशोब</string>
+    <string name="tracker_goals">बचत उद्दिष्टे</string>
+    <string name="tracker_bills">बिले आणि EMI</string>
+
+    <!-- Add/Edit Expense & Income -->
+    <string name="add_expense_title">नवीन खर्च</string>
+    <string name="edit_expense_title">खर्च संपादित करा</string>
+    <string name="label_expense_name">खर्चाचे नाव</string>
+    <string name="label_amount">रक्कम</string>
+    <string name="label_category">श्रेणी</string>
+    <string name="label_payment_method">पेमेंट पद्धत</string>
+    <string name="label_date">तारीख</string>
+    <string name="label_notes">टिपा (ऐच्छिक)</string>
+    <string name="action_save">खर्च जतन करा</string>
+    <string name="action_cancel">रद्द करा</string>
+    <string name="action_update">खर्च अपडेट करा</string>
+    <string name="action_delete">हटवा</string>
+    <string name="action_edit">संपादित करा</string>
+    <string name="btn_save">जतन करा</string>
+    <string name="btn_quick_add">- खर्च</string>
+    <string name="widget_btn_expense">- खर्च</string>
+    <string name="widget_btn_income">+ उत्पन्न</string>
+
+    <!-- Receipts -->
+    <string name="receipt_none_attached">पावती फोटो जोडलेला नाही</string>
+    <string name="receipt_attached_label">पावती फोटो जोडला आहे</string>
+    <string name="receipt_attach">जोडा</string>
+    <string name="receipt_change">बदला</string>
+    <string name="receipt_view">पहा</string>
+    <string name="receipt_remove">काढा</string>
+    <string name="receipt_attached_toast">पावती फोटो जोडला</string>
+    <string name="receipt_attach_failed">पावती फोटो जोडता आला नाही</string>
+
+    <!-- History & Analytics -->
+    <string name="history_title">व्यवहारांचा इतिहास</string>
+    <string name="search_hint">व्यवहार शोधा…</string>
+    <string name="filter_all">सर्व</string>
+    <string name="filter_expenses">खर्च</string>
+    <string name="filter_income">उत्पन्न</string>
+    <string name="filter_today">आज</string>
+    <string name="filter_this_week">हा आठवडा</string>
+    <string name="filter_this_month">हा महिना</string>
+    <string name="filter_custom">कस्टम</string>
+    <string name="analytics_title">खर्च विश्लेषण</string>
+    <string name="timeframe_week">हा आठवडा</string>
+    <string name="timeframe_month">हा महिना</string>
+    <string name="timeframe_year">हे वर्ष</string>
+    <string name="timeframe_all">सर्व कालावधी</string>
+    <string name="stat_total_spend">एकूण खर्च</string>
+    <string name="stat_daily_avg">दैनिक सरासरी</string>
+    <string name="stat_highest_cat">प्रमुख श्रेणी</string>
+    <string name="stat_tx_count">एकूण व्यवहार</string>
+    <string name="spending_trends">खर्चाचा कल</string>
+    <string name="category_distribution">श्रेणी विभागणी</string>
+    <string name="monthly_comparison">मासिक तुलना</string>
+    <string name="analytics_smart_insights">स्मार्ट विश्लेषण</string>
+    <string name="analytics_wallets_title">खाती आणि पेमेंट वॉलेट्स</string>
+
+    <!-- Categories, Udhar, Goals & Settings -->
+    <string name="manage_categories_title">श्रेणी व्यवस्थापित करा</string>
+    <string name="manage_categories_desc">खर्च आणि उत्पन्नाच्या सानुकूल श्रेणी तयार करा</string>
+    <string name="manage_categories_add">श्रेणी जोडा</string>
+    <string name="manage_categories_add_expense">नवीन खर्च श्रेणी</string>
+    <string name="manage_categories_add_income">नवीन उत्पन्न श्रेणी</string>
+    <string name="manage_categories_default">डीफॉल्ट श्रेणी</string>
+    <string name="manage_categories_custom">सानुकूल श्रेणी</string>
+    <string name="udhar_title">उधार आणि हिशोब</string>
+    <string name="udhar_pref_desc">मित्रांना दिलेली किंवा देय असलेली रक्कम नोंदवा</string>
+    <string name="udhar_to_receive">येणे बाकी</string>
+    <string name="udhar_to_pay">देणे बाकी</string>
+    <string name="udhar_pending">प्रलंबित</string>
+    <string name="udhar_settled">पूर्ण झाले</string>
+    <string name="udhar_add">उधार नोंद जोडा</string>
+    <string name="udhar_edit">उधार नोंद संपादित करा</string>
+    <string name="udhar_type_lend">मी दिले / येणे आहे</string>
+    <string name="udhar_type_borrow">मी घेतले / देणे आहे</string>
+    <string name="udhar_mark_settled">पूर्ण चिन्हांकित करा</string>
+    <string name="udhar_reopen">पुन्हा उघडा</string>
+    <string name="savings_goals_title">बचत उद्दिष्टे</string>
+    <string name="goals_title">बचत उद्दिष्टे</string>
+    <string name="goals_pref_desc">प्रवास, फोन किंवा आपत्कालीन निधीसाठी बचत करा</string>
+    <string name="savings_total_saved">एकूण बचत</string>
+    <string name="goal_add">नवीन बचत उद्दिष्ट</string>
+    <string name="goal_edit">बचत उद्दिष्ट संपादित करा</string>
+    <string name="goal_add_savings">+ बचत जोडा</string>
+    <string name="goal_completed">उद्दिष्ट पूर्ण झाले!</string>
+    <string name="upi_autodetect_title">UPI अलर्ट क्विक-अॅड</string>
+    <string name="pref_language_title">अॅप भाषा</string>
+    <string name="set_monthly_budget">मासिक बजेट सेट करा</string>
+    <string name="category_budgets">श्रेणी बजेट</string>
+    <string name="pref_dark_mode">अॅप थीम</string>
+    <string name="rate_app_title">Smart Expense आवडले का?</string>
+    <string name="rate_app_message">Smart Expense तुम्हाला बजेट व्यवस्थापित करण्यात मदत करत असल्यास, कृपया Google Play वर रेटिंग द्या.</string>
+    <string name="rate_now">आता रेट करा</string>
+</resources>

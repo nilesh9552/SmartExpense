@@ -69,6 +69,11 @@ public class QuickExpenseWidgetProvider extends AppWidgetProvider {
             quickAddIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent quickAddPi = PendingIntent.getActivity(context, 101, quickAddIntent, flag);
 
+            // Intent to launch AddEditIncomeActivity directly
+            Intent quickIncomeIntent = new Intent(context, com.smartexpense.activities.AddEditIncomeActivity.class);
+            quickIncomeIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent quickIncomePi = PendingIntent.getActivity(context, 103, quickIncomeIntent, flag);
+
             // Intent to open Main App
             Intent mainIntent = new Intent(context, MainActivity.class);
             mainIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -80,6 +85,7 @@ public class QuickExpenseWidgetProvider extends AppWidgetProvider {
                 views.setTextViewText(R.id.tv_widget_month_spent, formattedMonth);
 
                 views.setOnClickPendingIntent(R.id.btn_widget_quick_add, quickAddPi);
+                views.setOnClickPendingIntent(R.id.btn_widget_quick_income, quickIncomePi);
                 views.setOnClickPendingIntent(R.id.layout_widget_root, mainPi);
 
                 manager.updateAppWidget(appWidgetId, views);

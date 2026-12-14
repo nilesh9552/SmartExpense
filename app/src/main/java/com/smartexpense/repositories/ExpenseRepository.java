@@ -8,21 +8,25 @@ import androidx.lifecycle.MutableLiveData;
 import com.smartexpense.database.AppDatabase;
 import com.smartexpense.database.CategoryBudgetDao;
 import com.smartexpense.database.CategoryDao;
+import com.smartexpense.database.DebtDao;
 import com.smartexpense.database.ExpenseDao;
 import com.smartexpense.database.IncomeDao;
 import com.smartexpense.database.PaymentMethodDao;
 import com.smartexpense.database.RecurringTransactionDao;
+import com.smartexpense.database.SavingsGoalDao;
 import com.smartexpense.database.SyncQueueDao;
 import com.smartexpense.models.AnalyticsBucket;
 import com.smartexpense.models.Category;
 import com.smartexpense.models.CategoryBudget;
 import com.smartexpense.models.CategorySummary;
+import com.smartexpense.models.DebtRecord;
 import com.smartexpense.models.Expense;
 import com.smartexpense.models.HistoryItem;
 import com.smartexpense.models.Income;
 import com.smartexpense.models.MonthlyComparison;
 import com.smartexpense.models.PaymentMethod;
 import com.smartexpense.models.RecurringTransaction;
+import com.smartexpense.models.SavingsGoal;
 import com.smartexpense.models.SyncQueueItem;
 import com.smartexpense.sync.FirebaseSyncManager;
 import com.smartexpense.utils.DateUtils;
@@ -64,6 +68,9 @@ public class ExpenseRepository {
         public List<Expense> expenses;
         public Map<String, Double> dailySpending;
         public Map<String, Double> paymentMethodSpending;
+        public Map<String, Double> paymentMethodIncome;
+        public Map<String, Double> previousCategoryTotals;
+        public double previousPeriodIncome;
         public MonthlyComparison comparison;
         public MonthlyComparison monthlyComparison;
 
@@ -73,6 +80,8 @@ public class ExpenseRepository {
             this.expenses = new ArrayList<>();
             this.dailySpending = new LinkedHashMap<>();
             this.paymentMethodSpending = new LinkedHashMap<>();
+            this.paymentMethodIncome = new LinkedHashMap<>();
+            this.previousCategoryTotals = new LinkedHashMap<>();
         }
     }
 
@@ -86,6 +95,8 @@ public class ExpenseRepository {
     private final PaymentMethodDao paymentMethodDao;
     private final RecurringTransactionDao recurringDao;
     private final SyncQueueDao syncQueueDao;
+    private final DebtDao debtDao;
+    private final SavingsGoalDao savingsGoalDao;
 
     private final ExecutorService executor;
     private final Handler mainHandler;
@@ -120,6 +131,8 @@ public class ExpenseRepository {
         this.paymentMethodDao = database.paymentMethodDao();
         this.recurringDao = database.recurringTransactionDao();
         this.syncQueueDao = database.syncQueueDao();
+        this.debtDao = database.debtDao();
+        this.savingsGoalDao = database.savingsGoalDao();
 
         this.executor = Executors.newFixedThreadPool(4);
         this.mainHandler = new Handler(Looper.getMainLooper());
@@ -190,6 +203,7 @@ public class ExpenseRepository {
             expense.setSyncStatus(1);
             long id = expenseDao.insertExpense(expense);
             expense.setId(id);
+            new PreferenceManager(context).incrementTransactionSavedCount();
 
             // Queue for cloud sync
             syncQueueDao.enqueue(new SyncQueueItem(SyncQueueItem.TYPE_EXPENSE, expense.getSyncId(), SyncQueueItem.OP_INSERT, uid));
@@ -273,6 +287,7 @@ public class ExpenseRepository {
             income.setSyncStatus(1);
             long id = incomeDao.insertIncome(income);
             income.setId(id);
+            new PreferenceManager(context).incrementTransactionSavedCount();
 
             syncQueueDao.enqueue(new SyncQueueItem(SyncQueueItem.TYPE_INCOME, income.getSyncId(), SyncQueueItem.OP_INSERT, uid));
 
@@ -491,6 +506,10 @@ public class ExpenseRepository {
             for (AnalyticsBucket bucket : payments) {
                 result.paymentMethodSpending.put(bucket.label == null ? "Other" : bucket.label, bucket.total);
             }
+            List<AnalyticsBucket> incomePayments = incomeDao.getPaymentTotalsBetween(uid, startDate, endDate);
+            for (AnalyticsBucket bucket : incomePayments) {
+                result.paymentMethodIncome.put(bucket.label == null ? "Other" : bucket.label, bucket.total);
+            }
             SimpleDateFormat sourceFormat = new SimpleDateFormat(monthlyBuckets ? "yyyy-MM" : "yyyy-MM-dd", Locale.US);
             SimpleDateFormat displayFormat = new SimpleDateFormat(monthlyBuckets ? "MMM yy" : "MMM d", Locale.getDefault());
             for (AnalyticsBucket bucket : dates) {
@@ -502,12 +521,21 @@ public class ExpenseRepository {
                 }
             }
 
-            // Period Comparison
-            long periodLength = endDate - startDate;
-            long prevStart = startDate - periodLength;
-            long prevEnd = startDate - 1;
-            double prevSpent = expenseDao.getTotalSpentBetween(uid, prevStart, prevEnd);
-            result.monthlyComparison = new MonthlyComparison(totalExp, prevSpent);
+            // Period Comparison & Category Smart Insights
+            if (startDate > 0 && endDate < Long.MAX_VALUE) {
+                long periodLength = Math.max(1L, endDate - startDate);
+                long prevStart = Math.max(0L, startDate - periodLength);
+                long prevEnd = Math.max(0L, startDate - 1);
+                double prevSpent = expenseDao.getTotalSpentBetween(uid, prevStart, prevEnd);
+                result.previousPeriodIncome = incomeDao.getTotalIncomeBetween(uid, prevStart, prevEnd);
+                List<AnalyticsBucket> prevCats = expenseDao.getCategoryTotalsBetween(uid, prevStart, prevEnd);
+                for (AnalyticsBucket bucket : prevCats) {
+                    result.previousCategoryTotals.put(bucket.label == null ? "Other" : bucket.label, bucket.total);
+                }
+                result.monthlyComparison = new MonthlyComparison(totalExp, prevSpent);
+            } else {
+                result.monthlyComparison = new MonthlyComparison(totalExp, 0.0);
+            }
             result.comparison = result.monthlyComparison;
 
             mainHandler.post(() -> {
@@ -598,6 +626,97 @@ public class ExpenseRepository {
         });
     }
 
+    public void deleteCategory(long id, RepositoryCallback<Integer> callback) {
+        executor.execute(() -> {
+            int rows = categoryDao.deleteCategory(id);
+            mainHandler.post(() -> {
+                if (callback != null) callback.onComplete(rows);
+            });
+        });
+    }
+
+    // ==================== UDHAR / DEBT TRACKER ====================
+
+    public void getDebtRecords(RepositoryCallback<List<DebtRecord>> callback) {
+        executor.execute(() -> {
+            String uid = getActiveUserId();
+            List<DebtRecord> list = uid.isEmpty() ? new ArrayList<>() : debtDao.getAllDebts(uid);
+            mainHandler.post(() -> {
+                if (callback != null) callback.onComplete(list);
+            });
+        });
+    }
+
+    public void insertDebt(DebtRecord record, RepositoryCallback<Long> callback) {
+        executor.execute(() -> {
+            record.setUserId(getActiveUserId());
+            long id = debtDao.insertDebt(record);
+            mainHandler.post(() -> {
+                if (callback != null) callback.onComplete(id);
+            });
+        });
+    }
+
+    public void updateDebt(DebtRecord record, RepositoryCallback<Integer> callback) {
+        executor.execute(() -> {
+            record.setUserId(getActiveUserId());
+            int rows = debtDao.updateDebt(record);
+            mainHandler.post(() -> {
+                if (callback != null) callback.onComplete(rows);
+            });
+        });
+    }
+
+    public void deleteDebt(long id, RepositoryCallback<Integer> callback) {
+        executor.execute(() -> {
+            int rows = debtDao.deleteDebt(id, getActiveUserId());
+            mainHandler.post(() -> {
+                if (callback != null) callback.onComplete(rows);
+            });
+        });
+    }
+
+    // ==================== SAVINGS GOALS ====================
+
+    public void getSavingsGoals(RepositoryCallback<List<SavingsGoal>> callback) {
+        executor.execute(() -> {
+            String uid = getActiveUserId();
+            List<SavingsGoal> list = uid.isEmpty() ? new ArrayList<>() : savingsGoalDao.getAllGoals(uid);
+            mainHandler.post(() -> {
+                if (callback != null) callback.onComplete(list);
+            });
+        });
+    }
+
+    public void insertSavingsGoal(SavingsGoal goal, RepositoryCallback<Long> callback) {
+        executor.execute(() -> {
+            goal.setUserId(getActiveUserId());
+            long id = savingsGoalDao.insertGoal(goal);
+            mainHandler.post(() -> {
+                if (callback != null) callback.onComplete(id);
+            });
+        });
+    }
+
+    public void updateSavingsGoal(SavingsGoal goal, RepositoryCallback<Integer> callback) {
+        executor.execute(() -> {
+            goal.setUserId(getActiveUserId());
+            int rows = savingsGoalDao.updateGoal(goal);
+            mainHandler.post(() -> {
+                if (callback != null) callback.onComplete(rows);
+            });
+        });
+    }
+
+    public void deleteSavingsGoal(long id, RepositoryCallback<Integer> callback) {
+        executor.execute(() -> {
+            int rows = savingsGoalDao.deleteGoal(id, getActiveUserId());
+            mainHandler.post(() -> {
+                if (callback != null) callback.onComplete(rows);
+            });
+        });
+    }
+
     public void getPaymentMethods(RepositoryCallback<List<PaymentMethod>> callback) {
         executor.execute(() -> {
             List<PaymentMethod> list = paymentMethodDao.getEnabledPaymentMethods();
@@ -675,6 +794,28 @@ public class ExpenseRepository {
                     loadAllIncomes();
                     FirebaseSyncManager.getInstance(context).syncPendingOperations(null);
                 });
+            }
+
+            // Upcoming bill / EMI due reminders (within next 48 hours, once per calendar day)
+            PreferenceManager prefs = new PreferenceManager(context);
+            String todayKey = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(now));
+            if (!todayKey.equals(prefs.getLastBillReminderDay())) {
+                long horizon = now + (48L * 60 * 60 * 1000);
+                List<RecurringTransaction> allRecurring = recurringDao.getAllRecurringTransactions();
+                boolean reminded = false;
+                for (RecurringTransaction tx : allRecurring) {
+                    if (tx.isEnabled()
+                            && !"INCOME".equalsIgnoreCase(tx.getType())
+                            && tx.getNextOccurrence() >= now
+                            && tx.getNextOccurrence() <= horizon) {
+                        int daysUntil = (int) Math.max(0, Math.ceil((tx.getNextOccurrence() - now) / (24.0 * 60 * 60 * 1000)));
+                        NotificationUtils.notifyUpcomingBillReminder(context, tx.getId(), tx.getName(), tx.getAmount(), daysUntil);
+                        reminded = true;
+                    }
+                }
+                if (reminded) {
+                    prefs.setLastBillReminderDay(todayKey);
+                }
             }
         });
     }

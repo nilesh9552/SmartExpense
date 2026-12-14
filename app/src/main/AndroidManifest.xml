@@ -101,6 +101,32 @@
             android:name=".activities.LegalDocumentActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".activities.UdharActivity"
+            android:exported="false"
+            android:parentActivityName=".activities.MainActivity" />
+
+        <activity
+            android:name=".activities.SavingsGoalsActivity"
+            android:exported="false"
+            android:parentActivityName=".activities.MainActivity" />
+
+        <activity
+            android:name=".activities.ManageCategoriesActivity"
+            android:exported="false"
+            android:parentActivityName=".activities.MainActivity" />
+
+        <!-- Play Store compliant opt-in UPI/Bank Notification Listener -->
+        <service
+            android:name=".services.PaymentNotificationListenerService"
+            android:exported="true"
+            android:label="@string/upi_autodetect_title"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Home Screen Quick Add Activity directly invoked from widget -->
         <activity
             android:name=".activities.QuickAddExpenseWidgetActivity"

@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,6 +19,8 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.os.LocaleListCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.card.MaterialCardView;
@@ -30,7 +33,10 @@ import com.smartexpense.activities.CategoryBudgetActivity;
 import com.smartexpense.activities.EditProfileActivity;
 import com.smartexpense.activities.LegalDocumentActivity;
 import com.smartexpense.activities.LoginActivity;
+import com.smartexpense.activities.ManageCategoriesActivity;
 import com.smartexpense.activities.RecurringTransactionsActivity;
+import com.smartexpense.activities.SavingsGoalsActivity;
+import com.smartexpense.activities.UdharActivity;
 import com.smartexpense.models.Expense;
 import com.smartexpense.repositories.ExpenseRepository;
 import com.smartexpense.sync.FirebaseSyncManager;
@@ -65,6 +71,13 @@ public class SettingsFragment extends Fragment {
     private LinearLayout itemRecurring;
     private LinearLayout itemDarkMode;
     private TextView tvDarkModeStatus;
+    private LinearLayout itemManageCategories;
+    private LinearLayout itemUdhar;
+    private LinearLayout itemSavingsGoals;
+    private LinearLayout itemUpiAutoDetect;
+    private TextView tvUpiAutoDetectStatus;
+    private LinearLayout itemLanguage;
+    private TextView tvLanguageStatus;
     private LinearLayout itemExportCsv;
     private LinearLayout itemExportPdf;
     private LinearLayout itemImportCsv;
@@ -124,6 +137,13 @@ public class SettingsFragment extends Fragment {
         itemRecurring = view.findViewById(R.id.item_pref_recurring);
         itemDarkMode = view.findViewById(R.id.item_pref_dark_mode);
         tvDarkModeStatus = view.findViewById(R.id.tv_dark_mode_status);
+        itemManageCategories = view.findViewById(R.id.item_pref_manage_categories);
+        itemUdhar = view.findViewById(R.id.item_pref_udhar);
+        itemSavingsGoals = view.findViewById(R.id.item_pref_savings_goals);
+        itemUpiAutoDetect = view.findViewById(R.id.item_pref_upi_autodetect);
+        tvUpiAutoDetectStatus = view.findViewById(R.id.tv_upi_autodetect_status);
+        itemLanguage = view.findViewById(R.id.item_pref_language);
+        tvLanguageStatus = view.findViewById(R.id.tv_language_status);
         itemExportCsv = view.findViewById(R.id.item_pref_export_csv);
         itemExportPdf = view.findViewById(R.id.item_pref_export_pdf);
         itemImportCsv = view.findViewById(R.id.item_pref_import_csv);
@@ -171,6 +191,27 @@ public class SettingsFragment extends Fragment {
         } else {
             tvDarkModeStatus.setText("System Default");
         }
+
+        // UPI Auto-Detect status
+        boolean hasListenerAccess = NotificationManagerCompat.getEnabledListenerPackages(requireContext())
+                .contains(requireContext().getPackageName());
+        if (prefManager.isUpiAutoDetectEnabled() && hasListenerAccess) {
+            tvUpiAutoDetectStatus.setText(R.string.upi_autodetect_on);
+        } else if (prefManager.isUpiAutoDetectEnabled()) {
+            tvUpiAutoDetectStatus.setText(R.string.upi_autodetect_needs_access);
+        } else {
+            tvUpiAutoDetectStatus.setText(R.string.upi_autodetect_off);
+        }
+
+        // App Language status
+        String tags = AppCompatDelegate.getApplicationLocales().toLanguageTags();
+        if (tags.startsWith("mr")) {
+            tvLanguageStatus.setText("मराठी (Marathi)");
+        } else if (tags.startsWith("hi")) {
+            tvLanguageStatus.setText("हिन्दी (Hindi)");
+        } else {
+            tvLanguageStatus.setText("English");
+        }
     }
 
     private void setupClickListeners() {
@@ -198,6 +239,14 @@ public class SettingsFragment extends Fragment {
         });
 
         itemDarkMode.setOnClickListener(v -> showDarkModeDialog());
+        itemManageCategories.setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), ManageCategoriesActivity.class)));
+        itemUdhar.setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), UdharActivity.class)));
+        itemSavingsGoals.setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), SavingsGoalsActivity.class)));
+        itemUpiAutoDetect.setOnClickListener(v -> showUpiAutoDetectDialog());
+        itemLanguage.setOnClickListener(v -> showLanguageDialog());
 
         itemExportCsv.setOnClickListener(v -> handleExportCsv());
 
@@ -326,6 +375,72 @@ public class SettingsFragment extends Fragment {
                         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
                     }
                     displayCurrentSettings();
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    private void showUpiAutoDetectDialog() {
+        boolean currentlyEnabled = prefManager.isUpiAutoDetectEnabled();
+        boolean hasListenerAccess = NotificationManagerCompat.getEnabledListenerPackages(requireContext())
+                .contains(requireContext().getPackageName());
+
+        String message = getString(R.string.upi_autodetect_disclosure)
+                + "\n\n" + getString(hasListenerAccess
+                ? R.string.upi_listener_granted
+                : R.string.upi_listener_not_granted);
+
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.upi_autodetect_title)
+                .setMessage(message)
+                .setNegativeButton(R.string.dialog_close, null);
+
+        if (currentlyEnabled) {
+            builder.setPositiveButton(R.string.upi_disable, (d, w) -> {
+                prefManager.setUpiAutoDetectEnabled(false);
+                displayCurrentSettings();
+                Toast.makeText(requireContext(), R.string.upi_autodetect_off, Toast.LENGTH_SHORT).show();
+            });
+            if (!hasListenerAccess) {
+                builder.setNeutralButton(R.string.upi_grant_access, (d, w) -> openNotificationListenerSettings());
+            }
+        } else {
+            builder.setPositiveButton(R.string.upi_enable_and_grant, (d, w) -> {
+                prefManager.setUpiAutoDetectEnabled(true);
+                displayCurrentSettings();
+                if (!hasListenerAccess) {
+                    openNotificationListenerSettings();
+                } else {
+                    Toast.makeText(requireContext(), R.string.upi_autodetect_on, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+        builder.show();
+    }
+
+    private void openNotificationListenerSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        } catch (Exception e) {
+            Toast.makeText(requireContext(), R.string.upi_settings_unavailable, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showLanguageDialog() {
+        String[] labels = new String[]{"English", "मराठी (Marathi)", "हिन्दी (Hindi)"};
+        String[] tags = new String[]{"en", "mr", "hi"};
+
+        String currentTag = AppCompatDelegate.getApplicationLocales().toLanguageTags();
+        int checked = 0;
+        if (currentTag.startsWith("mr")) checked = 1;
+        else if (currentTag.startsWith("hi")) checked = 2;
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.pref_language_title)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    LocaleListCompat locales = LocaleListCompat.forLanguageTags(tags[which]);
+                    AppCompatDelegate.setApplicationLocales(locales);
                     dialog.dismiss();
                 })
                 .setNegativeButton(R.string.dialog_cancel, null)
